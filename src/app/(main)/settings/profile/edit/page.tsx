@@ -15,6 +15,7 @@ import { profileApi } from "@/lib/api/profileApi";
 import { BRAND_CATEGORIES } from "@/lib/constants/brandCategories";
 import { ROUTES } from "@/lib/routes";
 import { toggleMentorCategory } from "@/lib/utils/mentorCategories";
+import { PHONE_LENGTH, phoneError, sanitizePhoneInput } from "@/lib/utils/phone";
 import { sanitizeUsernameInput, usernameFormatError } from "@/lib/utils/username";
 
 export default function EditProfilePage() {
@@ -106,11 +107,25 @@ export default function EditProfilePage() {
     // rather than setting state synchronously inside the effect body.
     void Promise.resolve().then(() => {
       setName(profile.name || "");
-      setPhone(profile.phone || "");
       setUsername(profile.username || "");
       setAvatarUrl(profile.avatar_url || null);
     });
   }, [profile]);
+
+  // phone cannot come from `profile` — AuthContext does not select it, and
+  // cannot, so it has to be fetched through the RPC. Without this the field
+  // rendered empty and saving wrote that emptiness back as NULL.
+  useEffect(() => {
+    if (!user) return;
+    let cancelled = false;
+    void (async () => {
+      const saved = await profileApi.getMyPhone();
+      if (!cancelled && saved) setPhone(sanitizePhoneInput(saved));
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [user]);
 
   useEffect(() => {
     if (!user || !isLearner) return;
@@ -315,6 +330,13 @@ export default function EditProfilePage() {
     }
     if (isMentor && Number(pricePerHour) < 1) {
       setError("Price per session must be at least ₹1.");
+      return;
+    }
+    // Optional here, unlike signup: an existing account without a number must
+    // still be able to save the rest of the form.
+    const phoneMessage = phoneError(phone, { required: false });
+    if (phoneMessage) {
+      setError(phoneMessage);
       return;
     }
     setSaving(true);
@@ -528,11 +550,16 @@ export default function EditProfilePage() {
           </span>
           <input
             type="tel"
+            inputMode="numeric"
             value={phone}
-            onChange={(e) => setPhone(e.target.value)}
-            placeholder="e.g. +91 98765 43210"
+            onChange={(e) => setPhone(sanitizePhoneInput(e.target.value))}
+            maxLength={PHONE_LENGTH}
+            placeholder="98765 43210"
             className="rounded-xl border border-border-light bg-surface-sheet px-3 py-2 text-sm text-text-primary placeholder:text-text-muted focus:outline-none"
           />
+          <span className="text-xs text-text-muted">
+            Private — only you can see it. Counts towards your profile score.
+          </span>
         </label>
       </div>
 

@@ -220,6 +220,25 @@ export const profileApi = {
     }
   },
 
+  /**
+   * The signed-in user's own phone number.
+   *
+   * profiles.phone has no column-level SELECT grant for `authenticated`, so it
+   * cannot be read through a normal select at all — this RPC returns just that
+   * one value for whoever is authenticated. Null when unset or unreadable, so
+   * a caller can tell "no number" from a thrown error.
+   */
+  getMyPhone: async (): Promise<string | null> => {
+    const supabase = createClient();
+    try {
+      const { data, error } = await supabase.rpc("get_my_phone");
+      if (error) return null;
+      return (data as string | null) ?? null;
+    } catch {
+      return null;
+    }
+  },
+
   getMentorProfile: async (mentorId: string): Promise<MentorProfileFields> => {
     const supabase = createClient();
     try {
