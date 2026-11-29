@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertCircle, Eye, EyeOff, Lock, Mail, User, Video } from "lucide-react";
+import { AlertCircle, Eye, EyeOff, Lock, Mail, Phone, User, Video } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState, type FormEvent } from "react";
@@ -11,10 +11,12 @@ import { ROUTES } from "@/lib/routes";
 import { toSafeRelativePath } from "@/lib/utils/safeRedirect";
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const PHONE_REGEX = /^[6-9]\d{9}$/;
 
 interface SignupErrors {
   name?: string;
   email?: string;
+  phone?: string;
   password?: string;
   confirmPassword?: string;
 }
@@ -22,11 +24,13 @@ interface SignupErrors {
 function validateSignupFields({
   name,
   email,
+  phone,
   password,
   confirmPassword,
 }: {
   name: string;
   email: string;
+  phone: string;
   password: string;
   confirmPassword: string;
 }): SignupErrors {
@@ -37,6 +41,12 @@ function validateSignupFields({
     e.email = "Email is required";
   } else if (!EMAIL_REGEX.test(email.trim().toLowerCase())) {
     e.email = "Enter a valid email address";
+  }
+
+  if (!phone.trim()) {
+    e.phone = "Phone number is required";
+  } else if (!PHONE_REGEX.test(phone.trim())) {
+    e.phone = "Enter a valid 10-digit mobile number";
   }
 
   if (password.length < 8) {
@@ -71,6 +81,7 @@ function CenteredAuthForm() {
   // Signup state
   const [signupName, setSignupName] = useState("");
   const [signupEmail, setSignupEmail] = useState("");
+  const [signupPhone, setSignupPhone] = useState("");
   const [signupPassword, setSignupPassword] = useState("");
   const [signupConfirmPassword, setSignupConfirmPassword] = useState("");
   const [signupErrors, setSignupErrors] = useState<SignupErrors>({});
@@ -111,6 +122,7 @@ function CenteredAuthForm() {
     const fieldErrors = validateSignupFields({
       name: signupName,
       email: signupEmail,
+      phone: signupPhone,
       password: signupPassword,
       confirmPassword: signupConfirmPassword,
     });
@@ -141,6 +153,7 @@ function CenteredAuthForm() {
         email: signupEmail.trim(),
         name: signupName.trim(),
         role: "both",
+        phone: signupPhone.trim(),
       });
       await Promise.all([
         profileApi.createMentorProfile(user.id),
@@ -253,6 +266,11 @@ function CenteredAuthForm() {
               <div style={{ display: "flex", alignItems: "center", gap: "12px", background: "#f0e6ff", border: "1px solid #e9d5ff", borderRadius: "12px", padding: "14px 16px", transition: "all 0.2s" }}>
                 <Mail size={18} style={{ color: "#9d5fff" }} />
                 <input type="email" placeholder="Email Address" value={signupEmail} onChange={(e) => { setSignupEmail(e.target.value); clearSignupError("email"); }} disabled={signupLoading} style={{ border: "none", outline: "none", background: "transparent", fontSize: "14px", color: "#1a1a1a", flex: 1, fontFamily: "inherit" }} autoComplete="email" />
+              </div>
+
+              <div style={{ display: "flex", alignItems: "center", gap: "12px", background: "#f0e6ff", border: "1px solid #e9d5ff", borderRadius: "12px", padding: "14px 16px", transition: "all 0.2s" }}>
+                <Phone size={18} style={{ color: "#9d5fff" }} />
+                <input type="tel" placeholder="Phone Number" value={signupPhone} onChange={(e) => { setSignupPhone(e.target.value.replace(/\D/g, "").slice(0, 10)); clearSignupError("phone"); }} disabled={signupLoading} style={{ border: "none", outline: "none", background: "transparent", fontSize: "14px", color: "#1a1a1a", flex: 1, fontFamily: "inherit" }} autoComplete="tel" />
               </div>
 
               <div>
