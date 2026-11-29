@@ -1,6 +1,6 @@
 "use client";
 
-import { Building2, Eye, EyeOff, Lock, Mail, Sparkles, User, Video } from "lucide-react";
+import { Building2, Eye, EyeOff, Lock, Mail, Phone, Sparkles, User, Video } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
@@ -13,10 +13,12 @@ import { profileApi } from "@/lib/api/profileApi";
 import { ROUTES } from "@/lib/routes";
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const PHONE_REGEX = /^[6-9]\d{9}$/;
 
 interface FieldErrors {
   name?: string;
   email?: string;
+  phone?: string;
   password?: string;
   confirmPassword?: string;
 }
@@ -24,11 +26,13 @@ interface FieldErrors {
 function validateFields({
   name,
   email,
+  phone,
   password,
   confirmPassword,
 }: {
   name: string;
   email: string;
+  phone: string;
   password: string;
   confirmPassword: string;
 }): FieldErrors {
@@ -39,6 +43,12 @@ function validateFields({
     e.email = "Email is required";
   } else if (!EMAIL_REGEX.test(email.trim().toLowerCase())) {
     e.email = "Enter a valid email address";
+  }
+
+  if (!phone.trim()) {
+    e.phone = "Phone number is required";
+  } else if (!PHONE_REGEX.test(phone.trim())) {
+    e.phone = "Enter a valid 10-digit mobile number";
   }
 
   if (password.length < 8) {
@@ -58,6 +68,7 @@ export default function SignupPage() {
   const router = useRouter();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -85,7 +96,13 @@ export default function SignupPage() {
     // profiles row requires auth.uid() = id under RLS, so this can only
     // happen once a session actually exists — either right after signUp()
     // (confirmation disabled) or after verifySignupOtp() succeeds.
-    await authApi.createProfile({ userId, email: email.trim(), name: name.trim(), role: "both" });
+    await authApi.createProfile({
+      userId,
+      email: email.trim(),
+      name: name.trim(),
+      role: "both",
+      phone: phone.trim(),
+    });
     await Promise.all([
       profileApi.createMentorProfile(userId),
       profileApi.createLearnerProfile(userId),
@@ -96,7 +113,7 @@ export default function SignupPage() {
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
 
-    const fieldErrors = validateFields({ name, email, password, confirmPassword });
+    const fieldErrors = validateFields({ name, email, phone, password, confirmPassword });
     if (Object.keys(fieldErrors).length > 0) {
       setErrors(fieldErrors);
       return;
@@ -348,6 +365,20 @@ export default function SignupPage() {
                 clearError("email");
               }}
               error={errors.email}
+              disabled={loading}
+            />
+
+            <AuthTextField
+              icon={Phone}
+              type="tel"
+              placeholder="Phone Number"
+              autoComplete="tel"
+              value={phone}
+              onChange={(e) => {
+                setPhone(e.target.value.replace(/\D/g, "").slice(0, 10));
+                clearError("phone");
+              }}
+              error={errors.phone}
               disabled={loading}
             />
 

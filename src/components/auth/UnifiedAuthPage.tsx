@@ -151,6 +151,7 @@ function UnifiedAuthForm() {
         email: signupEmail.trim(),
         name: signupName.trim(),
         role: "both",
+        phone: signupPhone.trim(),
       });
       await Promise.all([
         profileApi.createMentorProfile(user.id),

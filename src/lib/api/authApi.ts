@@ -63,11 +63,13 @@ export const authApi = {
     email,
     name,
     role,
+    phone,
   }: {
     userId: string;
     email: string;
     name: string;
     role: "mentor" | "learner" | "both" | "brand";
+    phone: string;
   }) => {
     const supabase = createClient();
     try {
@@ -81,10 +83,14 @@ export const authApi = {
             name,
             role,
             username,
+            phone,
             created_at: new Date().toISOString(),
           },
         ])
-        .select()
+        // phone excluded — authenticated has no column-level SELECT grant on
+        // it; the insert still writes it, this just avoids the post-insert
+        // select failing against the revoked column.
+        .select("id, role, name, email, avatar_url, created_at, is_frozen, fcm_token, username, deleted_at, app_build, app_platform")
         .single();
       if (error) throw error;
       return data;
