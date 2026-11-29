@@ -1,6 +1,6 @@
 "use client";
 
-import { Building2, Eye, EyeOff, Lock, Mail } from "lucide-react";
+import { Building2, Eye, EyeOff, Lock, Mail, Phone } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
@@ -46,9 +46,12 @@ function isWorkEmail(email: string): boolean {
   return !!domain && !PERSONAL_EMAIL_DOMAINS.has(domain);
 }
 
+const PHONE_REGEX = /^[6-9]\d{9}$/;
+
 interface FieldErrors {
   companyName?: string;
   email?: string;
+  phone?: string;
   password?: string;
   confirmPassword?: string;
 }
@@ -56,11 +59,13 @@ interface FieldErrors {
 function validateFields({
   companyName,
   email,
+  phone,
   password,
   confirmPassword,
 }: {
   companyName: string;
   email: string;
+  phone: string;
   password: string;
   confirmPassword: string;
 }): FieldErrors {
@@ -73,6 +78,12 @@ function validateFields({
     e.email = "Enter a valid email address";
   } else if (!isWorkEmail(email)) {
     e.email = "Please use your company's work email, not a personal address (Gmail, Yahoo, etc.)";
+  }
+
+  if (!phone.trim()) {
+    e.phone = "Phone number is required";
+  } else if (!PHONE_REGEX.test(phone.trim())) {
+    e.phone = "Enter a valid 10-digit mobile number";
   }
 
   if (password.length < 8) {
@@ -97,6 +108,7 @@ export default function BrandSignupPage() {
   const router = useRouter();
   const [companyName, setCompanyName] = useState("");
   const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -117,7 +129,13 @@ export default function BrandSignupPage() {
   };
 
   const finishSignup = async (userId: string) => {
-    await authApi.createProfile({ userId, email: email.trim(), name: companyName.trim(), role: "brand" });
+    await authApi.createProfile({
+      userId,
+      email: email.trim(),
+      name: companyName.trim(),
+      role: "brand",
+      phone: phone.trim(),
+    });
     await profileApi.createBrandProfile({ userId, companyName: companyName.trim(), workEmail: email.trim() });
     router.push(ROUTES.brandOnboarding);
   };
@@ -125,7 +143,7 @@ export default function BrandSignupPage() {
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
 
-    const fieldErrors = validateFields({ companyName, email, password, confirmPassword });
+    const fieldErrors = validateFields({ companyName, email, phone, password, confirmPassword });
     if (Object.keys(fieldErrors).length > 0) {
       setErrors(fieldErrors);
       return;
@@ -312,6 +330,20 @@ export default function BrandSignupPage() {
                 clearError("email");
               }}
               error={errors.email}
+              disabled={loading}
+            />
+
+            <AuthTextField
+              icon={Phone}
+              type="tel"
+              placeholder="Phone Number"
+              autoComplete="tel"
+              value={phone}
+              onChange={(e) => {
+                setPhone(e.target.value.replace(/\D/g, "").slice(0, 10));
+                clearError("phone");
+              }}
+              error={errors.phone}
               disabled={loading}
             />
 
