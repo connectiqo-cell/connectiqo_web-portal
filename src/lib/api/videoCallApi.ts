@@ -35,8 +35,21 @@ export async function createVideoMeeting(token: string): Promise<string> {
   });
 
   if (!res.ok) {
-    const body = await res.json().catch(() => ({}));
-    throw new Error(`HTTP ${res.status}: ${body?.message || res.statusText}`);
+    // VideoSDK's actual error shape varies (`.message`, `.error`, or plain
+    // text) and res.statusText is often blank for cross-origin fetches —
+    // falling back to just the first of those left room creation failures
+    // showing a bare "HTTP 400:" with no real reason. Log + surface the raw
+    // body instead, same as the recordings start/end calls below.
+    const responseText = await res.text().catch(() => "");
+    console.warn("[VideoCall] rooms | status:", res.status, "| body:", responseText);
+    let reason = responseText;
+    try {
+      const body = JSON.parse(responseText);
+      reason = body?.message || body?.error || responseText;
+    } catch {
+      // not JSON — keep the raw text
+    }
+    throw new Error(`Could not start the call (VideoSDK ${res.status}${reason ? `: ${reason}` : ""})`);
   }
 
   const data = await res.json();
