@@ -8,10 +8,10 @@ import { Suspense, useState, type FormEvent } from "react";
 import { authApi } from "@/lib/api/authApi";
 import { profileApi } from "@/lib/api/profileApi";
 import { ROUTES } from "@/lib/routes";
+import { phoneError, sanitizePhoneInput } from "@/lib/utils/phone";
 import { toSafeRelativePath } from "@/lib/utils/safeRedirect";
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const PHONE_REGEX = /^[6-9]\d{9}$/;
 
 interface SignupErrors {
   name?: string;
@@ -43,11 +43,8 @@ function validateSignupFields({
     e.email = "Enter a valid email address";
   }
 
-  if (!phone.trim()) {
-    e.phone = "Phone number is required";
-  } else if (!PHONE_REGEX.test(phone.trim())) {
-    e.phone = "Enter a valid 10-digit mobile number";
-  }
+  const phoneMessage = phoneError(phone);
+  if (phoneMessage) e.phone = phoneMessage;
 
   if (password.length < 8) {
     e.password = "Must be at least 8 characters";
@@ -270,7 +267,7 @@ function CenteredAuthForm() {
 
               <div style={{ display: "flex", alignItems: "center", gap: "12px", background: "#f0e6ff", border: "1px solid #e9d5ff", borderRadius: "12px", padding: "14px 16px", transition: "all 0.2s" }}>
                 <Phone size={18} style={{ color: "#9d5fff" }} />
-                <input type="tel" placeholder="Phone Number" value={signupPhone} onChange={(e) => { setSignupPhone(e.target.value.replace(/\D/g, "").slice(0, 10)); clearSignupError("phone"); }} disabled={signupLoading} style={{ border: "none", outline: "none", background: "transparent", fontSize: "14px", color: "#1a1a1a", flex: 1, fontFamily: "inherit" }} autoComplete="tel" />
+                <input type="tel" placeholder="Phone Number" value={signupPhone} onChange={(e) => { setSignupPhone(sanitizePhoneInput(e.target.value)); clearSignupError("phone"); }} disabled={signupLoading} style={{ border: "none", outline: "none", background: "transparent", fontSize: "14px", color: "#1a1a1a", flex: 1, fontFamily: "inherit" }} autoComplete="tel" />
               </div>
 
               <div>

@@ -8,6 +8,7 @@ import { Suspense, useState, type FormEvent } from "react";
 import { authApi } from "@/lib/api/authApi";
 import { profileApi } from "@/lib/api/profileApi";
 import { ROUTES } from "@/lib/routes";
+import { phoneError, sanitizePhoneInput } from "@/lib/utils/phone";
 import { toSafeRelativePath } from "@/lib/utils/safeRedirect";
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -42,9 +43,8 @@ function validateSignupFields({
     e.email = "Enter a valid email address";
   }
 
-  if (!phone.trim()) {
-    e.phone = "Phone number is required";
-  }
+  const phoneMessage = phoneError(phone);
+  if (phoneMessage) e.phone = phoneMessage;
 
   if (password.length < 8) {
     e.password = "Must be at least 8 characters";
@@ -539,7 +539,7 @@ function UnifiedAuthForm() {
                       placeholder="Phone Number"
                       value={signupPhone}
                       onChange={(e) => {
-                        setSignupPhone(e.target.value);
+                        setSignupPhone(sanitizePhoneInput(e.target.value));
                         clearSignupError("phone");
                       }}
                       disabled={signupLoading}

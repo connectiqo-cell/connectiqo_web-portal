@@ -11,9 +11,9 @@ import { AuthVisualPanel } from "@/components/auth/AuthVisualPanel";
 import { authApi } from "@/lib/api/authApi";
 import { profileApi } from "@/lib/api/profileApi";
 import { ROUTES } from "@/lib/routes";
+import { phoneError, sanitizePhoneInput } from "@/lib/utils/phone";
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const PHONE_REGEX = /^[6-9]\d{9}$/;
 
 interface FieldErrors {
   name?: string;
@@ -45,11 +45,8 @@ function validateFields({
     e.email = "Enter a valid email address";
   }
 
-  if (!phone.trim()) {
-    e.phone = "Phone number is required";
-  } else if (!PHONE_REGEX.test(phone.trim())) {
-    e.phone = "Enter a valid 10-digit mobile number";
-  }
+  const phoneMessage = phoneError(phone);
+  if (phoneMessage) e.phone = phoneMessage;
 
   if (password.length < 8) {
     e.password = "Must be at least 8 characters";
@@ -375,7 +372,7 @@ export default function SignupPage() {
               autoComplete="tel"
               value={phone}
               onChange={(e) => {
-                setPhone(e.target.value.replace(/\D/g, "").slice(0, 10));
+                setPhone(sanitizePhoneInput(e.target.value));
                 clearError("phone");
               }}
               error={errors.phone}
