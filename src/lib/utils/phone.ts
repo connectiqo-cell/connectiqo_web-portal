@@ -46,3 +46,73 @@ export function phoneError(
   if (!PHONE_REGEX.test(digits)) return "Enter a valid Indian mobile number";
   return null;
 }
+
+/**
+ * International support, additive to the India-only helpers above (which
+ * stay exactly as they were, since they're the common case and must keep
+ * matching mobile's phone.js and already-stored bare-digit numbers).
+ *
+ * A curated country list rather than the full ISO set — short on purpose,
+ * easy to extend. `length: null` means "no fixed length", validated by
+ * range instead.
+ */
+export interface Country {
+  dialCode: string;
+  iso: string;
+  name: string;
+  length: number | null;
+}
+
+export const COUNTRIES: Country[] = [
+  { dialCode: "+91", iso: "IN", name: "India", length: 10 },
+  { dialCode: "+1", iso: "US", name: "US / Canada", length: 10 },
+  { dialCode: "+44", iso: "GB", name: "United Kingdom", length: 10 },
+  { dialCode: "+971", iso: "AE", name: "UAE", length: 9 },
+  { dialCode: "+61", iso: "AU", name: "Australia", length: 9 },
+  { dialCode: "+65", iso: "SG", name: "Singapore", length: 8 },
+];
+
+export const DEFAULT_COUNTRY = COUNTRIES[0];
+
+/** Digits only, capped at the selected country's expected length (or 14, the E.164 max, when it has none). */
+export function sanitizeNationalNumber(value: string | null | undefined, country: Country): string {
+  const digits = String(value ?? "").replace(/\D/g, "");
+  return digits.slice(0, country.length ?? 14);
+}
+
+export function nationalNumberError(
+  value: string | null | undefined,
+  country: Country,
+  { required = true }: { required?: boolean } = {},
+): string | null {
+  const digits = sanitizeNationalNumber(value, country);
+  if (!digits) return required ? "Phone number is required" : null;
+  if (country.length != null) {
+    if (digits.length !== country.length) return `Enter all ${country.length} digits`;
+  } else if (digits.length < 6 || digits.length > 14) {
+    return "Enter a valid phone number";
+  }
+  return null;
+}
+
+/**
+ * Storage format: India keeps the existing bare 10-digit format (unchanged,
+ * so already-stored numbers and mobile's own reads of `profiles.phone` keep
+ * working exactly as before); every other country is stored E.164
+ * (`+<dialCode><digits>`), since there's no separate country-code column to
+ * store it alongside.
+ */
+export function formatStoredPhone(country: Country, nationalNumber: string): string {
+  const digits = sanitizeNationalNumber(nationalNumber, country);
+  return country.iso === "IN" ? digits : `${country.dialCode}${digits}`;
+}
+
+/** Inverse of formatStoredPhone — bare digits are assumed India (legacy format). */
+export function parseStoredPhone(value: string | null | undefined): { country: Country; nationalNumber: string } {
+  const trimmed = String(value ?? "").trim();
+  if (trimmed.startsWith("+")) {
+    const match = COUNTRIES.find((c) => trimmed.startsWith(c.dialCode));
+    if (match) return { country: match, nationalNumber: trimmed.slice(match.dialCode.length) };
+  }
+  return { country: DEFAULT_COUNTRY, nationalNumber: trimmed.replace(/\D/g, "") };
+}
