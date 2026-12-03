@@ -1,6 +1,6 @@
 "use client";
 
-import { Building2, Eye, EyeOff, Lock, Mail, Sparkles, User, Video } from "lucide-react";
+import { Building2, Eye, EyeOff, Lock, Mail, Phone, Sparkles, User, Video } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
@@ -8,11 +8,10 @@ import { useState, type FormEvent } from "react";
 import { AuthButton } from "@/components/auth/AuthButton";
 import { AuthTextField } from "@/components/auth/AuthTextField";
 import { AuthVisualPanel } from "@/components/auth/AuthVisualPanel";
-import { CountryCodeSelect } from "@/components/auth/CountryCodeSelect";
 import { authApi } from "@/lib/api/authApi";
 import { profileApi } from "@/lib/api/profileApi";
 import { ROUTES } from "@/lib/routes";
-import { DEFAULT_COUNTRY, formatStoredPhone, nationalNumberError, sanitizeNationalNumber, type Country } from "@/lib/utils/phone";
+import { anyPhoneError, sanitizeAnyPhoneInput } from "@/lib/utils/phone";
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -28,14 +27,12 @@ function validateFields({
   name,
   email,
   phone,
-  country,
   password,
   confirmPassword,
 }: {
   name: string;
   email: string;
   phone: string;
-  country: Country;
   password: string;
   confirmPassword: string;
 }): FieldErrors {
@@ -48,7 +45,7 @@ function validateFields({
     e.email = "Enter a valid email address";
   }
 
-  const phoneMessage = nationalNumberError(phone, country);
+  const phoneMessage = anyPhoneError(phone);
   if (phoneMessage) e.phone = phoneMessage;
 
   if (password.length < 8) {
@@ -69,7 +66,6 @@ export default function SignupPage() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
-  const [country, setCountry] = useState<Country>(DEFAULT_COUNTRY);
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -102,7 +98,7 @@ export default function SignupPage() {
       email: email.trim(),
       name: name.trim(),
       role: "both",
-      phone: formatStoredPhone(country, phone),
+      phone: sanitizeAnyPhoneInput(phone),
     });
     await Promise.all([
       profileApi.createMentorProfile(userId),
@@ -114,7 +110,7 @@ export default function SignupPage() {
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
 
-    const fieldErrors = validateFields({ name, email, phone, country, password, confirmPassword });
+    const fieldErrors = validateFields({ name, email, phone, password, confirmPassword });
     if (Object.keys(fieldErrors).length > 0) {
       setErrors(fieldErrors);
       return;
@@ -370,13 +366,13 @@ export default function SignupPage() {
             />
 
             <AuthTextField
-              leftSlot={<CountryCodeSelect value={country} onChange={(c) => { setCountry(c); setPhone(""); clearError("phone"); }} disabled={loading} />}
+              icon={Phone}
               type="tel"
               placeholder="Phone Number"
               autoComplete="tel"
               value={phone}
               onChange={(e) => {
-                setPhone(sanitizeNationalNumber(e.target.value, country));
+                setPhone(sanitizeAnyPhoneInput(e.target.value));
                 clearError("phone");
               }}
               error={errors.phone}

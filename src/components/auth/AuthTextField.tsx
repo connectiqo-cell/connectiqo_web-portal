@@ -4,18 +4,15 @@ import type { LucideIcon } from "lucide-react";
 import { type InputHTMLAttributes, type ReactNode } from "react";
 
 interface AuthTextFieldProps extends InputHTMLAttributes<HTMLInputElement> {
-  icon?: LucideIcon;
+  icon: LucideIcon;
   error?: string;
   rightSlot?: ReactNode;
-  /** Replaces the icon — e.g. a country-code dropdown ahead of a phone input. */
-  leftSlot?: ReactNode;
 }
 
 export function AuthTextField({
   icon: Icon,
   error,
   rightSlot,
-  leftSlot,
   className,
   ...inputProps
 }: AuthTextFieldProps) {
@@ -26,7 +23,7 @@ export function AuthTextField({
           error ? "border-accent-error" : "border-border-light"
         }`}
       >
-        {leftSlot ? leftSlot : Icon ? <Icon size={18} className="shrink-0 text-text-secondary" /> : null}
+        <Icon size={18} className="shrink-0 text-text-secondary" />
         <input
           className={`flex-1 bg-transparent text-sm text-text-primary placeholder:text-text-muted focus:outline-none ${className ?? ""}`}
           {...inputProps}

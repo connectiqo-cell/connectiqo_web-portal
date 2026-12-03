@@ -7,7 +7,6 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
 import { CameraCaptureModal } from "@/components/CameraCaptureModal";
-import { CountryCodeSelect } from "@/components/auth/CountryCodeSelect";
 import { DeleteAccountButton } from "@/components/settings/DeleteAccountButton";
 import { useAuth } from "@/contexts/AuthContext";
 import { useInterestsStatus } from "@/contexts/InterestsStatusContext";
@@ -16,14 +15,7 @@ import { profileApi } from "@/lib/api/profileApi";
 import { BRAND_CATEGORIES } from "@/lib/constants/brandCategories";
 import { ROUTES } from "@/lib/routes";
 import { toggleMentorCategory } from "@/lib/utils/mentorCategories";
-import {
-  DEFAULT_COUNTRY,
-  formatStoredPhone,
-  nationalNumberError,
-  parseStoredPhone,
-  sanitizeNationalNumber,
-  type Country,
-} from "@/lib/utils/phone";
+import { anyPhoneError, sanitizeAnyPhoneInput } from "@/lib/utils/phone";
 import { sanitizeUsernameInput, usernameFormatError } from "@/lib/utils/username";
 
 export default function EditProfilePage() {
@@ -34,7 +26,6 @@ export default function EditProfilePage() {
 
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
-  const [country, setCountry] = useState<Country>(DEFAULT_COUNTRY);
   const [username, setUsername] = useState("");
   const [usernameCheck, setUsernameCheck] = useState<{ value: string; available: boolean } | null>(null);
   const [bio, setBio] = useState("");
@@ -129,11 +120,7 @@ export default function EditProfilePage() {
     let cancelled = false;
     void (async () => {
       const saved = await profileApi.getMyPhone();
-      if (!cancelled && saved) {
-        const { country: savedCountry, nationalNumber } = parseStoredPhone(saved);
-        setCountry(savedCountry);
-        setPhone(nationalNumber);
-      }
+      if (!cancelled && saved) setPhone(sanitizeAnyPhoneInput(saved));
     })();
     return () => {
       cancelled = true;
@@ -347,7 +334,7 @@ export default function EditProfilePage() {
     }
     // Optional here, unlike signup: an existing account without a number must
     // still be able to save the rest of the form.
-    const phoneMessage = nationalNumberError(phone, country, { required: false });
+    const phoneMessage = anyPhoneError(phone, { required: false });
     if (phoneMessage) {
       setError(phoneMessage);
       return;
@@ -356,9 +343,8 @@ export default function EditProfilePage() {
     setError("");
     setSaved(false);
     try {
-      const storedPhone = sanitizeNationalNumber(phone, country) ? formatStoredPhone(country, phone) : "";
       const tasks: Promise<unknown>[] = [
-        profileApi.updateProfile({ userId: user.id, name, username, phone: storedPhone }),
+        profileApi.updateProfile({ userId: user.id, name, username, phone: sanitizeAnyPhoneInput(phone) }),
       ];
       if (isMentor) {
         tasks.push(
@@ -564,24 +550,14 @@ export default function EditProfilePage() {
           <span className="text-xs font-semibold uppercase tracking-wide text-text-muted">
             Phone Number
           </span>
-          <div className="flex items-center gap-2 rounded-xl border border-border-light bg-surface-sheet px-3 py-2">
-            <CountryCodeSelect
-              value={country}
-              onChange={(c) => {
-                setCountry(c);
-                setPhone("");
-              }}
-            />
-            <input
-              type="tel"
-              inputMode="numeric"
-              value={phone}
-              onChange={(e) => setPhone(sanitizeNationalNumber(e.target.value, country))}
-              maxLength={country.length ?? 14}
-              placeholder="98765 43210"
-              className="flex-1 bg-transparent text-sm text-text-primary placeholder:text-text-muted focus:outline-none"
-            />
-          </div>
+          <input
+            type="tel"
+            inputMode="tel"
+            value={phone}
+            onChange={(e) => setPhone(sanitizeAnyPhoneInput(e.target.value))}
+            placeholder="e.g. +91 98765 43210"
+            className="rounded-xl border border-border-light bg-surface-sheet px-3 py-2 text-sm text-text-primary placeholder:text-text-muted focus:outline-none"
+          />
           <span className="text-xs text-text-muted">
             Private — only you can see it. Counts towards your profile score.
           </span>
