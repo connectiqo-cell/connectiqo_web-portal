@@ -15,6 +15,10 @@ import { anyPhoneError, sanitizeAnyPhoneInput } from "@/lib/utils/phone";
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+// Switched off for now — brand signup currently accepts any email, personal
+// included. Flip this back to true to re-require a company/work domain.
+const REQUIRE_WORK_EMAIL = false;
+
 // Free/personal email providers — brand accounts must sign up with a work
 // email at their own company's domain, not a personal inbox.
 const PERSONAL_EMAIL_DOMAINS = new Set([
@@ -72,10 +76,10 @@ function validateFields({
   if (!companyName.trim()) e.companyName = "Company / brand name is required";
 
   if (!email.trim()) {
-    e.email = "Work email is required";
+    e.email = REQUIRE_WORK_EMAIL ? "Work email is required" : "Email is required";
   } else if (!EMAIL_REGEX.test(email.trim().toLowerCase())) {
     e.email = "Enter a valid email address";
-  } else if (!isWorkEmail(email)) {
+  } else if (REQUIRE_WORK_EMAIL && !isWorkEmail(email)) {
     e.email = "Please use your company's work email, not a personal address (Gmail, Yahoo, etc.)";
   }
 
@@ -214,7 +218,9 @@ export default function BrandSignupPage() {
               <p className="text-sm text-text-secondary">
                 Welcome to <span className="font-semibold text-text-primary">Connectiqo</span>
               </p>
-              <h1 className="text-2xl font-bold text-text-primary">Verify your work email</h1>
+              <h1 className="text-2xl font-bold text-text-primary">
+                {REQUIRE_WORK_EMAIL ? "Verify your work email" : "Verify your email"}
+              </h1>
               <p className="text-sm text-text-secondary">
                 We sent a 6-digit code to <span className="font-semibold text-text-primary">{email}</span>.
                 Enter it below to finish creating your brand account.
@@ -318,7 +324,7 @@ export default function BrandSignupPage() {
             <AuthTextField
               icon={Mail}
               type="email"
-              placeholder="Work Email"
+              placeholder={REQUIRE_WORK_EMAIL ? "Work Email" : "Email Address"}
               autoComplete="email"
               value={email}
               onChange={(e) => {
