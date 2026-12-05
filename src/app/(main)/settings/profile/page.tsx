@@ -76,6 +76,8 @@ export default function ProfileChannelPage() {
   const [reviews, setReviews] = useState<ReviewRow[]>([]);
   const [learnerBio, setLearnerBio] = useState<{ bio: string | null; interests: string[] } | null>(null);
   const [brand, setBrand] = useState<{ website: string | null; industry: string | null; description: string | null } | null>(null);
+  const [mentorCompleteness, setMentorCompleteness] = useState<number | null>(null);
+  const [mentorPhone, setMentorPhone] = useState<string | null>(null);
 
   useEffect(() => {
     if (!authLoading && !user) router.replace(ROUTES.login);
@@ -88,17 +90,21 @@ export default function ProfileChannelPage() {
       try {
         const supabase = createClient();
         if (isMentor) {
-          const [mentorRow, subs, vids, revs] = await Promise.all([
+          const [mentorRow, subs, vids, revs, completeness, phone] = await Promise.all([
             mentorApi.getMentorWithProfile(supabase, user.id).catch(() => null),
             mentorApi.getMentorActiveSubscriberCount(supabase, user.id).catch(() => 0),
             videoLibraryApi.getMentorVideos(user.id).catch(() => []),
             reviewsApi.getReviewsForMentor(supabase, user.id).catch(() => []),
+            profileApi.getProfileCompleteness(user.id).catch(() => null),
+            profileApi.getMyPhone().catch(() => null),
           ]);
           if (cancelled) return;
           setMentor(mentorRow);
           setSubscriberCount(subs);
           setVideos(vids);
           setReviews(revs);
+          setMentorCompleteness(completeness);
+          setMentorPhone(phone);
         } else if (isBrandAccount) {
           const brandProfile = await profileApi.getBrandProfile(user.id).catch(() => null);
           if (cancelled) return;
@@ -134,15 +140,30 @@ export default function ProfileChannelPage() {
   const paidVideos = useMemo(() => videos.filter((v) => !v.is_free), [videos]);
   const hasVideos = isMentor && videos.length > 0;
 
+  // Mentor checklist mirrors every factor behind mentor_profiles.profile_completeness
+  // (the DB-computed score, used as the displayed % below) so the two never
+  // disagree the way a separately-counted subset of items used to.
   const completionItems = isMentor
     ? [
         { label: "Add profile picture", done: !!profile?.avatar_url },
-        { label: "Add cover photo", done: !!mentor?.cover_image_url },
+        { label: "Add phone number", done: !!mentorPhone },
+        { label: "Add your specialization", done: !!mentor?.specialization?.trim() },
         { label: "Add about you", done: !!mentor?.bio?.trim() },
+        { label: "Add a category", done: !!mentor?.category?.trim() },
+        { label: "Add experience", done: (mentor?.experience_years ?? 0) > 0 },
+        { label: "Set your price per session", done: (mentor?.price_per_hour ?? 0) > 0 },
         { label: "Add skills", done: (mentor?.skills?.length ?? 0) > 0 },
+        { label: "Add your location", done: !!mentor?.location?.trim() },
+        { label: "Add cover photo", done: !!mentor?.cover_image_url },
         {
           label: "Add social links",
-          done: !!(mentor?.linkedin_url || mentor?.x_url || mentor?.instagram_url || mentor?.youtube_url),
+          done: !!(
+            mentor?.linkedin_url ||
+            mentor?.x_url ||
+            mentor?.instagram_url ||
+            mentor?.youtube_url ||
+            mentor?.website
+          ),
         },
       ]
     : isBrandAccount
@@ -157,9 +178,12 @@ export default function ProfileChannelPage() {
           { label: "Add about you", done: !!learnerBio?.bio?.trim() },
           { label: "Pick your interests", done: (learnerBio?.interests?.length ?? 0) > 0 },
         ];
-  const completionPct = Math.round(
-    (completionItems.filter((i) => i.done).length / completionItems.length) * 100,
-  );
+  // Mentors: the real DB-computed score, not a recount of the checklist above
+  // (falls back to the local count only if that fetch failed).
+  const completionPct =
+    isMentor && mentorCompleteness !== null
+      ? mentorCompleteness
+      : Math.round((completionItems.filter((i) => i.done).length / completionItems.length) * 100);
 
   if (authLoading || !user || loading) {
     return <p className="px-6 py-16 text-center text-sm text-text-muted">Loading…</p>;
