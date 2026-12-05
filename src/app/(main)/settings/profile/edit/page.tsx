@@ -555,7 +555,6 @@ export default function EditProfilePage() {
             inputMode="tel"
             value={phone}
             onChange={(e) => setPhone(sanitizeAnyPhoneInput(e.target.value))}
-            placeholder="e.g. +91 98765 43210"
             className="rounded-xl border border-border-light bg-surface-sheet px-3 py-2 text-sm text-text-primary placeholder:text-text-muted focus:outline-none"
           />
           <span className="text-xs text-text-muted">
@@ -626,6 +625,7 @@ export default function EditProfilePage() {
               <input
                 type="number"
                 min={0}
+                step="0.5"
                 value={experienceYears}
                 onChange={(e) => setExperienceYears(e.target.value)}
                 className="rounded-xl border border-border-light bg-surface-sheet px-3 py-2 text-sm text-text-primary focus:outline-none"
@@ -873,7 +873,7 @@ export default function EditProfilePage() {
         <button
           type="button"
           onClick={handleSave}
-          disabled={saving || sectionsLoading || Boolean(usernameError) || usernameAvailable === false}
+          disabled={saving || sectionsLoading || checkingUsername || Boolean(usernameError) || usernameAvailable === false}
           className="flex h-11 w-fit items-center justify-center rounded-full px-6 text-sm font-semibold text-text-on-accent disabled:opacity-60"
           style={{ backgroundImage: "var(--gradient-button-primary)" }}
         >
