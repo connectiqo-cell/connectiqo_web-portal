@@ -123,7 +123,7 @@ export const mentorApi = {
       const { data, error } = await supabase
         .from("mentor_profiles")
         .select(
-          `id, specialization, bio, experience_years, price_per_hour, rating, total_sessions,
+          `id, category, specialization, bio, experience_years, price_per_hour, rating, total_sessions,
            unlock_price, cover_image_url, location, website, linkedin_url, x_url, instagram_url, youtube_url, skills,
            mentor_frozen, mentor_frozen_until, mentor_freeze_reason,
            profiles:id ( id, name, avatar_url, username )`,
