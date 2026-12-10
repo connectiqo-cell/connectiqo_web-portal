@@ -46,6 +46,9 @@ export function getSupabaseErrorMessage(error: unknown): string {
   if (code === "23505" && message.toLowerCase().includes("username")) {
     return "That username is already taken. Try another one.";
   }
+  if (code === "23505" && message.toLowerCase().includes("phone")) {
+    return "This phone number is already linked to another account. Use a different number, or log in to that account instead.";
+  }
   if (code === "23505" && (message.includes("user_reports") || message.toLowerCase().includes("report"))) {
     return "You already have an open report for this item.";
   }
