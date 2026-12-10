@@ -18,25 +18,29 @@ export async function GET(request: NextRequest) {
       return NextResponse.redirect(`${origin}${ROUTES.login}?error=oauth_failed`);
     }
 
-    const cookieResponse = NextResponse.next();
+    // NextResponse.next() is middleware-only in this Next.js version — route
+    // handlers throw if it's used here. Collect the cookies Supabase wants to
+    // set and apply them to whichever NextResponse we end up returning.
+    let pendingCookies: { name: string; value: string; options?: Record<string, unknown> }[] = [];
     const supabase = createServerClient(SUPABASE_URL!, SUPABASE_ANON_KEY!, {
       cookies: {
         getAll() {
           return request.cookies.getAll();
         },
         setAll(cookiesToSet) {
-          cookiesToSet.forEach(({ name, value, options }) =>
-            cookieResponse.cookies.set(name, value, options),
-          );
+          pendingCookies = cookiesToSet;
         },
       },
     });
 
+    const applyCookies = (response: NextResponse) => {
+      pendingCookies.forEach(({ name, value, options }) => response.cookies.set(name, value, options));
+      return response;
+    };
+
     const { data, error } = await supabase.auth.exchangeCodeForSession(code);
     if (error || !data.user) {
-      return NextResponse.redirect(`${origin}${ROUTES.login}?error=oauth_failed`, {
-        headers: cookieResponse.headers,
-      });
+      return applyCookies(NextResponse.redirect(`${origin}${ROUTES.login}?error=oauth_failed`));
     }
 
     const { data: profile } = await supabase
@@ -51,7 +55,7 @@ export async function GET(request: NextRequest) {
         ? ROUTES.brandCampaigns
         : ROUTES.home;
 
-    return NextResponse.redirect(`${origin}${destination}`, { headers: cookieResponse.headers });
+    return applyCookies(NextResponse.redirect(`${origin}${destination}`));
   } catch {
     // Any unexpected failure here (network blip, Supabase outage) should land
     // the user back on a normal login screen, never a raw 500 — and never
