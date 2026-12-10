@@ -10,7 +10,15 @@ import { SUPABASE_ANON_KEY, SUPABASE_URL } from "@/lib/supabase/env";
  * brand-new ones (no `profiles` row yet — Google doesn't hand us a phone
  * number or role) go to /signup/finish to complete that step first. */
 export async function GET(request: NextRequest) {
-  const origin = request.nextUrl.origin;
+  // Production runs behind Caddy, which terminates TLS and proxies plain
+  // HTTP to the container — request.nextUrl.origin reflects that internal
+  // connection (e.g. 0.0.0.0:3000), not the public host. Prefer the
+  // standard reverse-proxy headers Caddy sets by default, falling back to
+  // nextUrl.origin for local dev where there's no proxy in front.
+  const forwardedHost = request.headers.get("x-forwarded-host");
+  const origin = forwardedHost
+    ? `${request.headers.get("x-forwarded-proto") ?? "https"}://${forwardedHost}`
+    : request.nextUrl.origin;
 
   try {
     const code = request.nextUrl.searchParams.get("code");
