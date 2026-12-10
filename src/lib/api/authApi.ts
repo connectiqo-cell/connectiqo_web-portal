@@ -76,17 +76,26 @@ export const authApi = {
       const username = generateUsername(email);
       const { data, error } = await supabase
         .from("profiles")
-        .insert([
-          {
-            id: userId,
-            email,
-            name,
-            role,
-            username,
-            phone,
-            created_at: new Date().toISOString(),
-          },
-        ])
+        .upsert(
+          [
+            {
+              id: userId,
+              email,
+              name,
+              role,
+              username,
+              phone,
+              created_at: new Date().toISOString(),
+            },
+          ],
+          // Retrying after a partial failure (e.g. this succeeds but the
+          // mentor/learner/brand profile insert right after it doesn't) must
+          // not get permanently stuck re-hitting a primary-key conflict on
+          // the same id — update in place instead. A genuine conflict on a
+          // different unique column (email, phone, username) still fails
+          // normally; only the id itself is treated as idempotent.
+          { onConflict: "id" },
+        )
         // phone excluded — authenticated has no column-level SELECT grant on
         // it; the insert still writes it, this just avoids the post-insert
         // select failing against the revoked column.
