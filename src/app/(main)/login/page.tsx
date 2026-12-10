@@ -41,9 +41,15 @@ function LoginForm() {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
-  const [loginError, setLoginError] = useState(
-    searchParams.get("error") === "oauth_failed" ? "Google sign-in failed. Please try again." : "",
-  );
+  const [loginError, setLoginError] = useState(() => {
+    const oauthError = searchParams.get("error");
+    if (oauthError === "email_in_use") {
+      const email = searchParams.get("email");
+      return `${email ? `${email} is` : "This email is"} already registered. Please log in with your email and password instead — Google sign-in can't be linked to it automatically.`;
+    }
+    if (oauthError === "oauth_failed") return "Google sign-in failed. Please try again.";
+    return "";
+  });
 
   const handleGoogleSignIn = async () => {
     setLoginError("");

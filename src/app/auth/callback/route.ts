@@ -2,6 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
 import { ROUTES } from "@/lib/routes";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from "@/lib/supabase/env";
 
 /** Where Supabase sends the browser back after Google's consent screen.
@@ -56,6 +57,32 @@ export async function GET(request: NextRequest) {
       .select("role")
       .eq("id", data.user.id)
       .maybeSingle();
+
+    if (!profile && data.user.email) {
+      // RLS only lets this session see its own row, so a plain SELECT here
+      // can't tell "brand-new user" apart from "this email already has a
+      // profile under a different auth id" (Google creates a separate
+      // identity instead of merging when the existing account's email isn't
+      // verified). Check with the service-role client instead of letting
+      // /signup/finish's createProfile() discover the email collision via a
+      // raw unique-constraint error.
+      const admin = createAdminClient();
+      const { data: emailMatch } = await admin
+        .from("profiles")
+        .select("id")
+        .eq("email", data.user.email)
+        .neq("id", data.user.id)
+        .maybeSingle();
+
+      if (emailMatch) {
+        await supabase.auth.signOut();
+        return applyCookies(
+          NextResponse.redirect(
+            `${origin}${ROUTES.login}?error=email_in_use&email=${encodeURIComponent(data.user.email)}`,
+          ),
+        );
+      }
+    }
 
     const destination = !profile
       ? ROUTES.signupFinish
