@@ -8,6 +8,7 @@ import { Suspense, useState, type FormEvent } from "react";
 import { AuthButton } from "@/components/auth/AuthButton";
 import { AuthTextField } from "@/components/auth/AuthTextField";
 import { AuthVisualPanel } from "@/components/auth/AuthVisualPanel";
+import { GoogleButton } from "@/components/auth/GoogleButton";
 import { authApi } from "@/lib/api/authApi";
 import { profileApi } from "@/lib/api/profileApi";
 import { ROUTES } from "@/lib/routes";
@@ -170,25 +171,13 @@ function LoginForm() {
             <div className="h-px flex-1 bg-border-light" />
           </div>
 
-          <button
-            type="button"
+          <GoogleButton
+            label="Sign in with Google"
+            loadingLabel="Redirecting…"
+            loading={googleLoading}
+            disabled={loading}
             onClick={handleGoogleSignIn}
-            disabled={googleLoading || loading}
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full border border-border-light text-sm font-semibold text-text-primary disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            <span
-              className="text-base font-extrabold"
-              style={{
-                backgroundImage: "linear-gradient(90deg,#4285F4,#EA4335,#FBBC05,#34A853)",
-                WebkitBackgroundClip: "text",
-                backgroundClip: "text",
-                color: "transparent",
-              }}
-            >
-              G
-            </span>
-            {googleLoading ? "Redirecting…" : "Google"}
-          </button>
+          />
 
           <p className="text-sm text-text-secondary">
             Don&apos;t have an account?{" "}

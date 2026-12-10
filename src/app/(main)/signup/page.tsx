@@ -8,6 +8,7 @@ import { useState, type FormEvent } from "react";
 import { AuthButton } from "@/components/auth/AuthButton";
 import { AuthTextField } from "@/components/auth/AuthTextField";
 import { AuthVisualPanel } from "@/components/auth/AuthVisualPanel";
+import { GoogleButton } from "@/components/auth/GoogleButton";
 import { authApi } from "@/lib/api/authApi";
 import { profileApi } from "@/lib/api/profileApi";
 import { ROUTES } from "@/lib/routes";
@@ -73,6 +74,19 @@ export default function SignupPage() {
   const [loading, setLoading] = useState(false);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState("");
+  const [googleLoading, setGoogleLoading] = useState(false);
+  const [googleError, setGoogleError] = useState("");
+
+  const handleGoogleSignUp = async () => {
+    setGoogleError("");
+    setGoogleLoading(true);
+    try {
+      await authApi.signInWithGoogle();
+    } catch (error) {
+      setGoogleError((error as Error)?.message || "Something went wrong. Please try again.");
+      setGoogleLoading(false);
+    }
+  };
 
   // Set once signUp() comes back with no session — i.e. email confirmation
   // is required. If confirmation isn't enabled (or gets disabled again),
@@ -274,6 +288,12 @@ export default function SignupPage() {
               <h1 className="text-2xl font-bold text-text-primary">Who are you signing up as?</h1>
             </div>
 
+            {googleError ? (
+              <p className="rounded-xl border border-accent-error/35 bg-accent-error/10 px-3.5 py-2.5 text-sm text-accent-error">
+                {googleError}
+              </p>
+            ) : null}
+
             <div className="flex flex-col gap-3">
               <button
                 type="button"
@@ -305,6 +325,19 @@ export default function SignupPage() {
                 </span>
               </button>
             </div>
+
+            <div className="flex items-center gap-3 text-xs text-text-muted">
+              <div className="h-px flex-1 bg-border-light" />
+              or continue with
+              <div className="h-px flex-1 bg-border-light" />
+            </div>
+
+            <GoogleButton
+              label="Sign up with Google"
+              loadingLabel="Redirecting…"
+              loading={googleLoading}
+              onClick={handleGoogleSignUp}
+            />
 
             <p className="text-sm text-text-secondary">
               Already have an account?{" "}
