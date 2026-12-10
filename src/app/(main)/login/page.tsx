@@ -40,7 +40,21 @@ function LoginForm() {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [loginError, setLoginError] = useState("");
+  const [googleLoading, setGoogleLoading] = useState(false);
+  const [loginError, setLoginError] = useState(
+    searchParams.get("error") === "oauth_failed" ? "Google sign-in failed. Please try again." : "",
+  );
+
+  const handleGoogleSignIn = async () => {
+    setLoginError("");
+    setGoogleLoading(true);
+    try {
+      await authApi.signInWithGoogle();
+    } catch (error) {
+      setLoginError((error as Error)?.message || "Something went wrong. Please try again.");
+      setGoogleLoading(false);
+    }
+  };
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
@@ -143,6 +157,32 @@ function LoginForm() {
               {loading ? "Signing in…" : "Sign In"}
             </AuthButton>
           </form>
+
+          <div className="flex items-center gap-3 text-xs text-text-muted">
+            <div className="h-px flex-1 bg-border-light" />
+            or continue with
+            <div className="h-px flex-1 bg-border-light" />
+          </div>
+
+          <button
+            type="button"
+            onClick={handleGoogleSignIn}
+            disabled={googleLoading || loading}
+            className="flex h-12 w-full items-center justify-center gap-2 rounded-full border border-border-light text-sm font-semibold text-text-primary disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            <span
+              className="text-base font-extrabold"
+              style={{
+                backgroundImage: "linear-gradient(90deg,#4285F4,#EA4335,#FBBC05,#34A853)",
+                WebkitBackgroundClip: "text",
+                backgroundClip: "text",
+                color: "transparent",
+              }}
+            >
+              G
+            </span>
+            {googleLoading ? "Redirecting…" : "Google"}
+          </button>
 
           <p className="text-sm text-text-secondary">
             Don&apos;t have an account?{" "}

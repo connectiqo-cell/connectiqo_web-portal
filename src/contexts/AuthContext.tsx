@@ -108,6 +108,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           data: { user: authUser },
         } = await supabase.auth.getUser();
         if (!authUser?.email) return false;
+        // Only a safety net for the email/password signup race (createProfile's
+        // own insert landing concurrently, see below). OAuth sign-ins (Google)
+        // intentionally have no profile row yet until the user finishes the
+        // role/phone step at /signup/finish — auto-creating one here would
+        // silently complete their signup with the wrong role and no phone.
+        if (authUser.app_metadata?.provider !== "email") return false;
         const prefix = authUser.email
           .split("@")[0]
           .toLowerCase()
@@ -165,6 +171,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             const recovered = await recoverProfile(userId);
             if (recovered) {
               await fetchProfileImpl(userId);
+              return;
+            }
+            // A Google sign-in with no profile row yet is mid-signup, not
+            // broken — keep the session alive so /signup/finish can use it,
+            // instead of signing them out like a genuinely missing profile.
+            const {
+              data: { user: authUser },
+            } = await supabase.auth.getUser();
+            if (authUser?.app_metadata?.provider !== "email") {
+              setProfile(null);
+              setMentorFreeze(null);
+              setLoading(false);
               return;
             }
             await supabase.auth.signOut({ scope: "local" });

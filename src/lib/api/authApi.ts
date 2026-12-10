@@ -99,6 +99,23 @@ export const authApi = {
     }
   },
 
+  /** Redirects to Google's consent screen; Supabase handles the OAuth
+   * exchange and sends the browser back to /auth/callback with a code. That
+   * route handler exchanges it for a session, so there's nothing to await
+   * here — the browser is navigating away. */
+  signInWithGoogle: async () => {
+    const supabase = createClient();
+    try {
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: "google",
+        options: { redirectTo: `${window.location.origin}/auth/callback` },
+      });
+      if (error) throw error;
+    } catch (error) {
+      throw new Error(getSupabaseErrorMessage(error));
+    }
+  },
+
   /** Routed through the login-with-lockout edge function so repeated failed
    * attempts for the same email get locked out for a cooldown window, instead
    * of calling Supabase Auth directly from the browser. */

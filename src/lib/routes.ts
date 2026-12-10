@@ -18,6 +18,7 @@ export const ROUTES = {
   login: "/login",
   signup: "/signup",
   signupBrand: "/signup/brand",
+  signupFinish: "/signup/finish",
   forgotPassword: "/forgot-password",
   onboardingVideo: "/onboarding",
   interestsOnboarding: "/onboarding/interests",

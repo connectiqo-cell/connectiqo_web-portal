@@ -1,6 +1,6 @@
 "use client";
 
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { DashboardSidebar } from "@/components/home/DashboardSidebar";
@@ -8,6 +8,7 @@ import { InterestsPromptBar } from "@/components/InterestsPromptBar";
 import { AppTopBar } from "@/components/layout/AppTopBar";
 import { ProfileCompletenessPromptBar } from "@/components/ProfileCompletenessPromptBar";
 import { useAuth } from "@/contexts/AuthContext";
+import { ROUTES } from "@/lib/routes";
 
 /** Routes that keep their own full-bleed layout — no persistent app chrome. */
 const NO_SIDEBAR_PREFIXES = [
@@ -21,8 +22,18 @@ const NO_SIDEBAR_PREFIXES = [
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const { user, loading } = useAuth();
+  const router = useRouter();
+  const { user, profile, loading } = useAuth();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+
+  // A signed-in user with no profile row yet is a Google sign-in mid-signup
+  // (see AuthContext/recoverProfile) — send them to finish it before they can
+  // reach anywhere else in the app.
+  useEffect(() => {
+    if (!loading && user && !profile && pathname !== ROUTES.signupFinish) {
+      router.replace(ROUTES.signupFinish);
+    }
+  }, [loading, user, profile, pathname, router]);
 
   // Close the mobile drawer whenever the route changes (e.g. browser back/forward while
   // it's open) — compared during render rather than in an effect, per React's guidance on
