@@ -66,7 +66,6 @@ function SidebarNavContent({
   const { user, profile } = useAuth();
   const isBrand = profile?.role === "brand";
   const items = isBrand ? BRAND_NAV_ITEMS : NAV_ITEMS;
-  const [storeNotice, setStoreNotice] = useState(false);
   const [unreadMessages, setUnreadMessages] = useState(0);
   // This component mounts twice at once — the desktop rail and the mobile
   // drawer both render it simultaneously (CSS-hidden, not unmounted,
@@ -74,11 +73,6 @@ function SidebarNavContent({
   // per instance, or the second mount collides with the first's
   // already-subscribed channel of the same name.
   const instanceId = useId();
-
-  const handleStoreClick = () => {
-    setStoreNotice(true);
-    setTimeout(() => setStoreNotice(false), 2000);
-  };
 
   useEffect(() => {
     if (!user) return;
@@ -192,13 +186,14 @@ function SidebarNavContent({
             <p className="text-xs text-text-muted">Take your sessions on the go!</p>
           </div>
           <div className="flex flex-col gap-2">
-            <button
-              type="button"
-              onClick={handleStoreClick}
+            <a
+              href="https://apps.apple.com/in/app/connectiqo/id6781374570"
+              target="_blank"
+              rel="noopener noreferrer"
               className="block w-36 overflow-hidden rounded-lg border border-border-light hover:border-border-default"
             >
               <OptimizedImage src="/appstore.png" alt="Download on the App Store" width={600} height={200} className="block h-auto w-full" />
-            </button>
+            </a>
             <a
               href="https://play.google.com/store/apps/details?id=com.connectiqo.app"
               target="_blank"
@@ -208,11 +203,6 @@ function SidebarNavContent({
               <OptimizedImage src="/playstore.png" alt="Get it on Google Play" width={600} height={200} className="block h-auto w-full" />
             </a>
           </div>
-          {storeNotice ? (
-            <div className="absolute inset-x-3 bottom-1 rounded-lg bg-surface-panel px-2.5 py-1.5 text-center text-[11px] font-medium text-text-secondary shadow-lg">
-              Coming soon
-            </div>
-          ) : null}
         </div>
       )}
     </div>
