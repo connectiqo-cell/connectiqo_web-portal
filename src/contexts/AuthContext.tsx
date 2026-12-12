@@ -287,12 +287,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, newSession) => {
+    } = supabase.auth.onAuthStateChange((event, newSession) => {
       if (cancelledRef.current) return;
       if (newSession?.user) {
         setSession(newSession);
         setUser(newSession.user);
-        fetchProfile(newSession.user.id);
+        // TOKEN_REFRESHED fires on a timer and whenever the tab regains
+        // focus — it's a new access token for the same user, not a reason
+        // to re-fetch the profile. Refetching it anyway produced a new
+        // `profile` object reference on every refresh, which re-ran effects
+        // keyed on `profile` elsewhere (e.g. the edit-profile form resetting
+        // its fields) and silently discarded unsaved edits.
+        if (event !== "TOKEN_REFRESHED") {
+          fetchProfile(newSession.user.id);
+        }
       } else {
         setSession(null);
         setUser(null);
