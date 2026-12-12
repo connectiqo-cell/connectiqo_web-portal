@@ -20,7 +20,7 @@ type Role = "creator" | "brand";
  * phone number, both of which the rest of the app assumes exist. */
 export default function FinishProfilePage() {
   const router = useRouter();
-  const { user, loading: authLoading } = useAuth();
+  const { user, profile, loading: authLoading } = useAuth();
 
   const [role, setRole] = useState<Role>("creator");
   const [phone, setPhone] = useState("");
@@ -32,6 +32,16 @@ export default function FinishProfilePage() {
   useEffect(() => {
     if (!authLoading && !user) router.replace(ROUTES.login);
   }, [authLoading, user, router]);
+
+  // Already has a complete profile (e.g. back button, a stale bookmark, or
+  // landing here again after the account is fully set up) — submitting this
+  // form would overwrite their real name/role/username/phone via
+  // createProfile's upsert. Send them on, don't let them resubmit it.
+  useEffect(() => {
+    if (!authLoading && user && profile) {
+      router.replace(profile.role === "brand" ? ROUTES.brandCampaigns : ROUTES.home);
+    }
+  }, [authLoading, user, profile, router]);
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();

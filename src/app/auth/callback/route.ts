@@ -52,11 +52,19 @@ export async function GET(request: NextRequest) {
       return applyCookies(NextResponse.redirect(`${origin}${ROUTES.login}?error=oauth_failed`));
     }
 
-    const { data: profile } = await supabase
+    const { data: profile, error: profileError } = await supabase
       .from("profiles")
       .select("role")
       .eq("id", data.user.id)
       .maybeSingle();
+
+    // A failed lookup (network blip, transient Supabase error) must NOT be
+    // treated as "no profile yet" — that would send an existing user to
+    // /signup/finish, and submitting that form overwrites their real name,
+    // role, username and phone via createProfile's upsert. Fail safe instead.
+    if (profileError) {
+      return applyCookies(NextResponse.redirect(`${origin}${ROUTES.login}?error=oauth_failed`));
+    }
 
     if (!profile && data.user.email) {
       // RLS only lets this session see its own row, so a plain SELECT here
