@@ -152,6 +152,12 @@ export default function BrandSignupPage() {
     setFormError("");
     setLoading(true);
     try {
+      if (await profileApi.isCompanyNameTaken(companyName)) {
+        setErrors({ companyName: "A brand account for this company already exists. Log in instead, or contact support if this is a mistake." });
+        setLoading(false);
+        return;
+      }
+
       const { user, needsVerification } = await authApi.signUp({ email: email.trim(), password });
       if (!user?.id) throw new Error("Sign up did not return a user.");
 

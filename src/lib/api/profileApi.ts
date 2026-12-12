@@ -150,6 +150,29 @@ export const profileApi = {
     }
   },
 
+  /**
+   * Case-insensitive exact-name check against every existing brand account
+   * (brand_profiles is publicly readable — see brand_profiles_select_public).
+   * Signup forms call this before creating a new brand account, so two
+   * people don't end up registering the same real-world company twice under
+   * slightly different-looking accounts (e.g. "miniso" vs a second "miniso").
+   */
+  isCompanyNameTaken: async (companyName: string, excludeUserId?: string): Promise<boolean> => {
+    const supabase = createClient();
+    try {
+      let query = supabase
+        .from("brand_profiles")
+        .select("id")
+        .ilike("company_name", companyName.trim());
+      if (excludeUserId) query = query.neq("id", excludeUserId);
+      const { data, error } = await query.limit(1);
+      if (error) throw error;
+      return Boolean(data?.length);
+    } catch (error) {
+      throw new Error(getSupabaseErrorMessage(error));
+    }
+  },
+
   getBrandProfile: async (userId: string) => {
     const supabase = createClient();
     try {

@@ -52,6 +52,12 @@ export default function FinishProfilePage() {
     setFormError("");
     setSubmitting(true);
     try {
+      if (role === "brand" && (await profileApi.isCompanyNameTaken(companyName, user.id))) {
+        setErrors({ companyName: "A brand account for this company already exists. Log in instead, or contact support if this is a mistake." });
+        setSubmitting(false);
+        return;
+      }
+
       const name =
         (user.user_metadata?.full_name as string | undefined) ||
         (user.user_metadata?.name as string | undefined) ||
