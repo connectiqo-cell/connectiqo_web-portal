@@ -88,10 +88,16 @@ function SidebarNavContent({
     // should re-check the badge — cheapest correct approach given the count
     // itself depends on comparing two timestamps per conversation, not
     // something a single realtime payload can update in place.
+    // send_message() always updates the conversation's last_message_at (and
+    // marking read writes the *_last_read_at columns) in the same
+    // transaction, so the filtered `conversations` UPDATE listeners below
+    // already catch every new message and read-state change for this user —
+    // a separate `messages` listener would have no filter to scope it to
+    // this user's conversations and would fire on every message sent by
+    // anyone on the platform.
     const supabase = createClient();
     const channel = supabase
       .channel(`sidebar-unread-messages-${user.id}-${instanceId}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "messages" }, refresh)
       .on(
         "postgres_changes",
         { event: "UPDATE", schema: "public", table: "conversations", filter: `mentor_id=eq.${user.id}` },
