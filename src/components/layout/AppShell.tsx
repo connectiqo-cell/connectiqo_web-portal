@@ -23,17 +23,20 @@ const NO_SIDEBAR_PREFIXES = [
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { user, profile, loading } = useAuth();
+  const { user, profile, profileConfirmedMissing, loading } = useAuth();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
   // A signed-in user with no profile row yet is a Google sign-in mid-signup
   // (see AuthContext/recoverProfile) — send them to finish it before they can
-  // reach anywhere else in the app.
+  // reach anywhere else in the app. Gated on profileConfirmedMissing, not
+  // just `!profile`: profile is also null while a fetch is still in flight
+  // or just failed (timeout, network blip), and an existing user shouldn't
+  // get bounced into re-entering their phone number because of that.
   useEffect(() => {
-    if (!loading && user && !profile && pathname !== ROUTES.signupFinish) {
+    if (!loading && user && !profile && profileConfirmedMissing && pathname !== ROUTES.signupFinish) {
       router.replace(ROUTES.signupFinish);
     }
-  }, [loading, user, profile, pathname, router]);
+  }, [loading, user, profile, profileConfirmedMissing, pathname, router]);
 
   // Close the mobile drawer whenever the route changes (e.g. browser back/forward while
   // it's open) — compared during render rather than in an effect, per React's guidance on

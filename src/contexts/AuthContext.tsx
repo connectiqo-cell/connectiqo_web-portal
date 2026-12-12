@@ -51,6 +51,7 @@ interface AuthContextValue {
   session: Session | null;
   user: User | null;
   profile: Profile | null;
+  profileConfirmedMissing: boolean;
   loading: boolean;
   signOut: () => Promise<void>;
   refreshProfile: () => void;
@@ -70,6 +71,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
+  // Distinct from `profile === null`, which is also the initial/unknown
+  // state while a fetch is in flight or just failed (timeout, network blip,
+  // a Supabase hiccup) — AppShell must only send someone to /signup/finish
+  // once this is explicitly true, not just because profile hasn't loaded yet.
+  const [profileConfirmedMissing, setProfileConfirmedMissing] = useState(false);
   const [loading, setLoading] = useState(true);
   const [pendingPasswordReset, setPendingPasswordReset] = useState(false);
   const [frozenNotice, setFrozenNotice] = useState(false);
@@ -145,6 +151,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     async function fetchProfileImpl(userId: string): Promise<void> {
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 8000);
+      // Reset for this call — only the confirmed-missing branch below sets
+      // this back to true. Any other outcome (success, or any kind of
+      // failure) must NOT leave a stale "confirmed missing" from a previous
+      // call lying around.
+      setProfileConfirmedMissing(false);
 
       try {
         const [{ data, error }, phoneRes] = await Promise.all([
@@ -181,6 +192,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             } = await supabase.auth.getUser();
             if (authUser?.app_metadata?.provider !== "email") {
               setProfile(null);
+              setProfileConfirmedMissing(true);
               setMentorFreeze(null);
               setLoading(false);
               return;
@@ -316,6 +328,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       session,
       user,
       profile,
+      profileConfirmedMissing,
       loading,
       signOut,
       refreshProfile,
@@ -330,6 +343,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       session,
       user,
       profile,
+      profileConfirmedMissing,
       loading,
       signOut,
       refreshProfile,
@@ -351,6 +365,7 @@ export function useAuth(): AuthContextValue {
       session: null,
       user: null,
       profile: null,
+      profileConfirmedMissing: false,
       loading: false,
       signOut: async () => {},
       refreshProfile: () => {},
