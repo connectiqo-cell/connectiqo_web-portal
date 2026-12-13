@@ -10,7 +10,9 @@ import {
   FileText,
   IndianRupee,
   type LucideIcon,
+  Loader2,
   MapPin,
+  RefreshCw,
   Share2,
   ShieldCheck,
   Target,
@@ -32,7 +34,7 @@ import {
 } from "@/components/collabhub/campaignDisplay";
 import OptimizedImage from "@/components/OptimizedImage";
 import { useAuth } from "@/contexts/AuthContext";
-import { collabHubApi, type Campaign, type CampaignApplication } from "@/lib/api/collabHubApi";
+import { collabHubApi, type Campaign, type CampaignApplication, type CampaignSubmission } from "@/lib/api/collabHubApi";
 import { ROUTES } from "@/lib/routes";
 
 function BriefSection({ icon: Icon, label, value }: { icon: LucideIcon; label: string; value?: string | null }) {
@@ -107,15 +109,77 @@ function RewardCard({ campaign }: { campaign: Campaign }) {
   );
 }
 
-const APPLICATION_STATUS: Record<
-  CampaignApplication["status"],
-  { icon: typeof Clock; label: string; className: string }
-> = {
-  pending: { icon: Clock, label: "Application pending review", className: "border-border-light bg-surface-chip text-text-secondary" },
-  shortlisted: { icon: CheckCircle2, label: "You've been shortlisted — submit your video", className: "border-accent-success/25 bg-accent-success/10 text-accent-success" },
-  accepted: { icon: CheckCircle2, label: "You're accepted — submit your video", className: "border-accent-success/25 bg-accent-success/10 text-accent-success" },
-  rejected: { icon: XCircle, label: "Not selected this time", className: "border-accent-error/25 bg-accent-error/10 text-accent-error" },
-};
+/**
+ * application.status only ever moves pending -> shortlisted/accepted ->
+ * rejected — once shortlisted/accepted it never changes again, no matter
+ * what happens to the video. All of that lives in the submission row
+ * instead (processing/submitted/revision_requested/approved/rejected), so
+ * this banner has to read both: otherwise a shortlisted/accepted creator
+ * sees "submit your video" forever, even after submitting, even after the
+ * brand already requested a revision or approved it.
+ */
+function applicationStatusInfo(
+  application: CampaignApplication,
+  submission: CampaignSubmission | null,
+): { icon: typeof Clock; label: string; className: string; action: { label: string; href: string } | null } {
+  const applicationDetailHref = ROUTES.collabHubApplicationDetail(application.id);
+
+  if (application.status === "pending") {
+    return { icon: Clock, label: "Application pending review", className: "border-border-light bg-surface-chip text-text-secondary", action: null };
+  }
+  if (application.status === "rejected") {
+    return { icon: XCircle, label: "Not selected this time", className: "border-accent-error/25 bg-accent-error/10 text-accent-error", action: null };
+  }
+
+  // shortlisted or accepted from here on.
+  const verb = application.status === "shortlisted" ? "shortlisted" : "accepted";
+  if (!submission) {
+    return {
+      icon: CheckCircle2,
+      label: `You've been ${verb} — submit your video`,
+      className: "border-accent-success/25 bg-accent-success/10 text-accent-success",
+      action: { label: "Submit Video", href: applicationDetailHref },
+    };
+  }
+  if (submission.status === "processing") {
+    return {
+      icon: Loader2,
+      label: "Processing your video…",
+      className: "border-border-light bg-surface-chip text-text-secondary",
+      action: { label: "View status", href: applicationDetailHref },
+    };
+  }
+  if (submission.status === "submitted") {
+    return {
+      icon: Clock,
+      label: "Your video is in review",
+      className: "border-border-light bg-surface-chip text-text-secondary",
+      action: { label: "View status", href: applicationDetailHref },
+    };
+  }
+  if (submission.status === "revision_requested") {
+    return {
+      icon: RefreshCw,
+      label: "Revision requested — resubmit your video",
+      className: "border-accent-warning/25 bg-accent-warning/10 text-accent-warning",
+      action: { label: "Resubmit Video", href: applicationDetailHref },
+    };
+  }
+  if (submission.status === "approved") {
+    return {
+      icon: CheckCircle2,
+      label: "Your video was approved!",
+      className: "border-accent-success/25 bg-accent-success/10 text-accent-success",
+      action: { label: "View submission", href: applicationDetailHref },
+    };
+  }
+  return {
+    icon: XCircle,
+    label: "Your submission wasn't approved",
+    className: "border-accent-error/25 bg-accent-error/10 text-accent-error",
+    action: { label: "View submission", href: applicationDetailHref },
+  };
+}
 
 export default function CollabHubCampaignDetailPage() {
   const params = useParams<{ campaignId: string }>();
@@ -125,6 +189,7 @@ export default function CollabHubCampaignDetailPage() {
 
   const [campaign, setCampaign] = useState<Campaign | null>(null);
   const [application, setApplication] = useState<CampaignApplication | null>(null);
+  const [submission, setSubmission] = useState<CampaignSubmission | null>(null);
   const [pitch, setPitch] = useState("");
   const [loading, setLoading] = useState(true);
   const [applying, setApplying] = useState(false);
@@ -141,7 +206,14 @@ export default function CollabHubCampaignDetailPage() {
         setCampaign(c);
         if (user) {
           const app = await collabHubApi.getMyApplication({ campaignId, creatorId: user.id });
-          if (!cancelled) setApplication(app);
+          if (cancelled) return;
+          setApplication(app);
+          // Only shortlisted/accepted applications can have a submission —
+          // this is what drives the real status (see applicationStatusInfo).
+          if (app && (app.status === "shortlisted" || app.status === "accepted")) {
+            const sub = await collabHubApi.getSubmissionForApplication(app.id);
+            if (!cancelled) setSubmission(sub);
+          }
         }
       } catch (err) {
         if (!cancelled) setError((err as Error)?.message || "Could not load campaign");
@@ -207,7 +279,7 @@ export default function CollabHubCampaignDetailPage() {
   const renderApplyPanel = (pitchId?: string) =>
     application ? (
     (() => {
-      const statusInfo = APPLICATION_STATUS[application.status];
+      const statusInfo = applicationStatusInfo(application, submission);
       const StatusIcon = statusInfo.icon;
       return (
         <div className={`flex flex-col gap-3 rounded-2xl border p-4 shadow-sm ${statusInfo.className}`}>
@@ -217,12 +289,12 @@ export default function CollabHubCampaignDetailPage() {
             </span>
             <p className="text-sm font-semibold">{statusInfo.label}</p>
           </div>
-          {application.status === "shortlisted" || application.status === "accepted" ? (
+          {statusInfo.action ? (
             <Link
-              href={ROUTES.collabHubApplicationDetail(application.id)}
+              href={statusInfo.action.href}
               className="flex h-10 items-center justify-center rounded-full bg-accent-success px-4 text-sm font-semibold text-white shadow-sm transition-transform hover:scale-[1.02]"
             >
-              Submit Video
+              {statusInfo.action.label}
             </Link>
           ) : null}
         </div>
