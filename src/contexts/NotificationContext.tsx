@@ -104,6 +104,20 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
           "postgres_changes",
           { event: "*", schema: "public", table: "bookings", filter: `learner_id=eq.${user.id}` },
           triggerDebounced,
+        )
+        // A brand deciding an application or reviewing a submission only
+        // ever updates these two tables — without them the bell never
+        // refreshed itself when either happened; a creator only saw it after
+        // their next full reload of the notifications list.
+        .on(
+          "postgres_changes",
+          { event: "*", schema: "public", table: "campaign_applications", filter: `creator_id=eq.${user.id}` },
+          triggerDebounced,
+        )
+        .on(
+          "postgres_changes",
+          { event: "*", schema: "public", table: "campaign_submissions", filter: `creator_id=eq.${user.id}` },
+          triggerDebounced,
         );
     }
     channel.subscribe();

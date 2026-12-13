@@ -427,6 +427,34 @@ export const collabHubApi = {
     }
   },
 
+  /** This creator's submissions the brand has already acted on (revision
+   * requested, approved, or rejected), across every campaign — the source
+   * for the creator-side notification feed, since a brand's review only
+   * ever touches campaign_submissions, never the parent application. */
+  getReviewedSubmissionsForCreator: async (
+    creatorId: string,
+  ): Promise<(CampaignSubmission & { campaign_title?: string | null; application_id: string })[]> => {
+    const supabase = createClient();
+    try {
+      const { data, error } = await supabase
+        .from("campaign_submissions")
+        .select("*, campaign_applications!inner ( campaign_id, campaigns!inner ( id, title ) )")
+        .eq("creator_id", creatorId)
+        .in("status", ["revision_requested", "approved", "rejected"])
+        .order("reviewed_at", { ascending: false });
+      if (error) throw error;
+      type Row = CampaignSubmission & {
+        campaign_applications?: { campaign_id: string; campaigns?: { id: string; title: string } | null } | null;
+      };
+      return ((data as unknown as Row[]) || []).map((row) => ({
+        ...row,
+        campaign_title: row.campaign_applications?.campaigns?.title ?? null,
+      }));
+    } catch (error) {
+      throw new Error(getSupabaseErrorMessage(error));
+    }
+  },
+
   /** Submitted videos awaiting this brand's review, across every campaign. */
   getSubmissionsAwaitingReviewForBrand: async (
     brandId: string,

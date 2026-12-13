@@ -145,7 +145,10 @@ function bookingToNotification(booking: BookingRow, role: Role): Notification | 
  * table exists in this app (see module comment below), so this follows suit
  * rather than introducing one just for this. */
 async function collabHubNotifications(userId: string): Promise<Notification[]> {
-  const applications = await collabHubApi.getMyApplications(userId).catch(() => []);
+  const [applications, reviewedSubmissions] = await Promise.all([
+    collabHubApi.getMyApplications(userId).catch(() => []),
+    collabHubApi.getReviewedSubmissionsForCreator(userId).catch(() => []),
+  ]);
   const notifications: Notification[] = [];
   for (const app of applications) {
     if (app.status !== "shortlisted" && app.status !== "accepted" && app.status !== "rejected") continue;
@@ -175,6 +178,40 @@ async function collabHubNotifications(userId: string): Promise<Notification[]> {
       href: ROUTES.collabHubCampaign(app.campaign_id),
     });
   }
+
+  // A brand's review (revision requested / approved / rejected) only ever
+  // updates the submission row, never the parent application — so without
+  // this, nothing here ever told the creator their video was reviewed at
+  // all. They'd only find out by opening the stale "You're in!" acceptance
+  // notification and discovering the real status once the page loaded.
+  for (const submission of reviewedSubmissions) {
+    const title = submission.campaign_title || "a campaign";
+    notifications.push({
+      id: `collabhub-submission-${submission.id}-${submission.status}`,
+      type: `campaign_submission_${submission.status}`,
+      category: "collabhub",
+      title:
+        submission.status === "approved"
+          ? "Video approved!"
+          : submission.status === "revision_requested"
+            ? "Revision requested"
+            : "Submission not approved",
+      body:
+        submission.status === "approved"
+          ? `Your video for "${title}" was approved.`
+          : submission.status === "revision_requested"
+            ? `The brand asked for changes to your video for "${title}"${submission.feedback ? ` — ${submission.feedback}` : ""}.`
+            : `Your video for "${title}" wasn't approved${submission.feedback ? ` — ${submission.feedback}` : ""}.`,
+      timestamp: submission.reviewed_at || submission.updated_at,
+      accent: submission.status === "approved" ? "teal" : submission.status === "revision_requested" ? "gold" : "error",
+      avatarUrl: null,
+      bookingId: "",
+      role: "learner",
+      status: submission.status,
+      href: ROUTES.collabHubApplicationDetail(submission.application_id),
+    });
+  }
+
   return notifications;
 }
 
