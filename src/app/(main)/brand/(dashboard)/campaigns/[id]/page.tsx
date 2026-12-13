@@ -9,7 +9,6 @@ import {
   Download,
   ExternalLink,
   FileText,
-  IndianRupee,
   Loader2,
   Lock,
   MapPin,
@@ -74,6 +73,8 @@ function DetailRow({ icon: Icon, label, value }: { icon: typeof Tag; label: stri
 }
 
 const APPLICANTS_PAGE_SIZE = 10;
+
+type TabKey = "new" | "needsReview" | "videos" | "all";
 
 const APPLICATION_STATUS_STYLES: Record<CampaignApplication["status"], string> = {
   pending: "bg-surface-chip text-text-muted",
@@ -499,8 +500,8 @@ export default function BrandCampaignDetailPage() {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [feedbackDrafts, setFeedbackDrafts] = useState<Record<string, string>>({});
   const [detailsExpanded, setDetailsExpanded] = useState(false);
-  const [needsReviewVisible, setNeedsReviewVisible] = useState(APPLICANTS_PAGE_SIZE);
-  const [inProductionVisible, setInProductionVisible] = useState(APPLICANTS_PAGE_SIZE);
+  const [activeTab, setActiveTab] = useState<TabKey>("new");
+  const [visibleCount, setVisibleCount] = useState(APPLICANTS_PAGE_SIZE);
 
   const load = async () => {
     try {
@@ -725,15 +726,25 @@ export default function BrandCampaignDetailPage() {
   if (!campaign) return <p className="text-sm text-accent-error">Campaign not found.</p>;
   if (campaign.brand_id !== user?.id) return <p className="text-sm text-accent-error">Not authorized.</p>;
 
-  // A shortlisted applicant who has already submitted a video has moved past
-  // "needs a shortlist/accept/reject decision" — it belongs alongside
-  // accepted creators where the video itself gets reviewed, even though the
-  // brand hasn't made a final accept/reject call yet.
-  const needsReview = applications.filter((a) => a.status === "pending");
-  const inProduction = applications.filter(
-    (a) => a.status === "shortlisted" || a.status === "accepted" || a.status === "rejected",
-  );
+  const newApplicants = applications.filter((a) => a.status === "pending");
+  // A submission sitting in "submitted" is the one state that's actually
+  // waiting on a decision from the brand right now — processing/revision/
+  // approved/rejected all have nothing left for the brand to do (or have
+  // already been decided), so they belong in the broader Videos tab, not here.
+  const needsReviewSubmissions = applications.filter((a) => submissions[a.id]?.status === "submitted");
+  // Everyone with a video attached at all, regardless of status — this is
+  // what "shortlisted but hasn't submitted yet" never qualifies for, so the
+  // brand doesn't have to scroll past applicants there's nothing to watch yet.
+  const videoSubmissions = applications.filter((a) => submissions[a.id]);
   const shortlistedCount = applications.filter((a) => a.status === "shortlisted" || a.status === "accepted").length;
+
+  const TABS: { key: TabKey; label: string; list: CampaignApplication[] }[] = [
+    { key: "new", label: "New Applicants", list: newApplicants },
+    { key: "needsReview", label: "Needs Review", list: needsReviewSubmissions },
+    { key: "videos", label: "Videos", list: videoSubmissions },
+    { key: "all", label: "All", list: applications },
+  ];
+  const activeList = TABS.find((t) => t.key === activeTab)?.list ?? [];
 
   return (
     <div className="flex flex-col gap-6">
@@ -864,55 +875,30 @@ export default function BrandCampaignDetailPage() {
         ) : null}
       </div>
 
-      {needsReview.length > 0 ? (
-        <div className="flex flex-col gap-2">
-          <h3 className="flex items-center gap-1.5 text-sm font-semibold uppercase tracking-wide text-text-muted">
-            <Users size={13} />
-            New Applicants ({needsReview.length})
-          </h3>
-          <div className="flex flex-col gap-2">
-            {needsReview.slice(0, needsReviewVisible).map((app) => (
-              <ApplicantCard
-                key={app.id}
-                app={app}
-                submission={submissions[app.id]}
-                unlock={unlocks[app.id]}
-                budgetPerWinner={campaign.budget_per_winner}
-                feeRule={feeRule}
-                brandName={campaign.brand?.name || "the brand"}
-                campaignTitle={campaign.title}
-                agreementTemplate={agreementTemplate}
-                creatorProfile={creatorProfiles[app.creator_id]}
-                busyId={busyId}
-                feedbackDrafts={feedbackDrafts}
-                setFeedbackDrafts={setFeedbackDrafts}
-                handleDecision={handleDecision}
-                handleSubmissionDecision={handleSubmissionDecision}
-                handleUnlockPayment={handleUnlockPayment}
-                handleDownloadClean={handleDownloadClean}
-              />
-            ))}
-            {needsReviewVisible < needsReview.length ? (
-              <button
-                type="button"
-                onClick={() => setNeedsReviewVisible((c) => c + APPLICANTS_PAGE_SIZE)}
-                className="rounded-xl border border-border-light py-2.5 text-sm font-semibold text-accent-link hover:bg-surface-chip"
-              >
-                Load more
-              </button>
-            ) : null}
-          </div>
+      <div className="flex flex-col gap-2">
+        <div className="flex flex-wrap gap-1.5">
+          {TABS.map((tab) => (
+            <button
+              key={tab.key}
+              type="button"
+              onClick={() => {
+                setActiveTab(tab.key);
+                setVisibleCount(APPLICANTS_PAGE_SIZE);
+              }}
+              className={`rounded-full border px-3 py-1.5 text-sm font-semibold transition-colors ${
+                activeTab === tab.key
+                  ? "border-accent-link bg-accent-link text-white"
+                  : "border-border-light text-text-muted hover:bg-surface-chip"
+              }`}
+            >
+              {tab.label} ({tab.list.length})
+            </button>
+          ))}
         </div>
-      ) : null}
 
-      {inProduction.length > 0 ? (
-        <div className="flex flex-col gap-2">
-          <h3 className="flex items-center gap-1.5 text-sm font-semibold uppercase tracking-wide text-text-muted">
-            <IndianRupee size={13} />
-            In Production ({inProduction.length})
-          </h3>
+        {activeList.length > 0 ? (
           <div className="flex flex-col gap-2">
-            {inProduction.slice(0, inProductionVisible).map((app) => (
+            {activeList.slice(0, visibleCount).map((app) => (
               <ApplicantCard
                 key={app.id}
                 app={app}
@@ -933,18 +919,20 @@ export default function BrandCampaignDetailPage() {
                 handleDownloadClean={handleDownloadClean}
               />
             ))}
-            {inProductionVisible < inProduction.length ? (
+            {visibleCount < activeList.length ? (
               <button
                 type="button"
-                onClick={() => setInProductionVisible((c) => c + APPLICANTS_PAGE_SIZE)}
+                onClick={() => setVisibleCount((c) => c + APPLICANTS_PAGE_SIZE)}
                 className="rounded-xl border border-border-light py-2.5 text-sm font-semibold text-accent-link hover:bg-surface-chip"
               >
                 Load more
               </button>
             ) : null}
           </div>
-        </div>
-      ) : null}
+        ) : (
+          <p className="py-6 text-center text-sm text-text-muted">No applicants in this tab yet.</p>
+        )}
+      </div>
 
       {applications.length === 0 ? (
         <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed border-border-light py-16 text-center">
