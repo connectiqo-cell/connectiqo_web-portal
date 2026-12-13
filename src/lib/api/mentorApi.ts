@@ -159,11 +159,17 @@ export const mentorApi = {
     limitPerCategory = 6,
   ): Promise<Record<string, MentorProfileRow[]>> => {
     try {
+      // category descending, not ascending: an empty string sorts lowest, so
+      // descending pushes every mentor with no category set (344 of them —
+      // more than this 300-row cap) to the end instead of to the front. With
+      // ascending order those profile-incomplete mentors filled the entire
+      // cap before a single real category (e.g. "Content & Media") was ever
+      // fetched, so every bucket below showed up empty except "Other".
       const { data, error } = await supabase
         .from("mentor_profiles")
         .select(MENTOR_SELECT)
         .or(mentorNotFrozenOrFilter())
-        .order("category", { ascending: true })
+        .order("category", { ascending: false })
         .order("rating", { ascending: false })
         .limit(300);
       if (error) throw error;
