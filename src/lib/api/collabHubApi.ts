@@ -134,6 +134,43 @@ export interface CreateCampaignOrderResponse {
   campaignTitle: string;
 }
 
+export interface BrandWallet {
+  id: string;
+  balance: number;
+  total_topped_up: number;
+  total_spent: number;
+  updated_at: string;
+}
+
+export interface BrandWalletTransaction {
+  id: string;
+  brand_id: string;
+  type: "topup" | "advance" | "final" | "refund";
+  campaign_id: string | null;
+  application_id: string | null;
+  wallet_delta: number;
+  platform_fee: number;
+  gst_amount: number;
+  total_paid: number;
+  razorpay_order_id: string | null;
+  razorpay_payment_id: string | null;
+  receipt_number: number;
+  created_at: string;
+}
+
+export interface CreateWalletTopupOrderResponse {
+  orderId: string;
+  amount: number;
+  currency: string;
+  keyId: string;
+  netAmount: number;
+  platformFee: number;
+  gstOnFee: number;
+  totalAmount: number;
+  platformFeePercent: number;
+  gstPercent: number;
+}
+
 export type CampaignInput = Omit<
   Campaign,
   "id" | "brand_id" | "status" | "created_at" | "updated_at" | "brand"
@@ -777,6 +814,104 @@ export const collabHubApi = {
       return url;
     } catch (error) {
       throw new Error(getSupabaseErrorMessage(error));
+    }
+  },
+
+  // ── Brand wallet ──────────────────────────────────────────────────────
+
+  getBrandWallet: async (brandId: string): Promise<BrandWallet | null> => {
+    const supabase = createClient();
+    try {
+      const { data, error } = await supabase.from("brand_wallets").select("*").eq("id", brandId).maybeSingle();
+      if (error) throw error;
+      return data as BrandWallet | null;
+    } catch (error) {
+      throw new Error(getSupabaseErrorMessage(error));
+    }
+  },
+
+  getBrandWalletTransactions: async (brandId: string): Promise<BrandWalletTransaction[]> => {
+    const supabase = createClient();
+    try {
+      const { data, error } = await supabase
+        .from("brand_wallet_transactions")
+        .select("*")
+        .eq("brand_id", brandId)
+        .order("created_at", { ascending: false });
+      if (error) throw error;
+      return (data as BrandWalletTransaction[]) || [];
+    } catch (error) {
+      throw new Error(getSupabaseErrorMessage(error));
+    }
+  },
+
+  /** Step 1: create a Razorpay order for a wallet top-up — fee + GST are
+   * added on top of the net amount the brand wants credited. */
+  createWalletTopupOrder: async ({
+    brandId,
+    netAmount,
+  }: {
+    brandId: string;
+    netAmount: number;
+  }): Promise<CreateWalletTopupOrderResponse> => {
+    try {
+      return await invokeFunction<CreateWalletTopupOrderResponse>("create-brand-wallet-topup-order", {
+        brandId,
+        netAmount,
+      });
+    } catch (error) {
+      throw new Error((error as Error)?.message || "Failed to create top-up order");
+    }
+  },
+
+  /** Step 2: verify payment + credit the wallet, after Razorpay checkout succeeds. */
+  verifyWalletTopupPayment: async (params: {
+    razorpayOrderId: string;
+    razorpayPaymentId: string;
+    razorpaySignature: string;
+    brandId: string;
+    netAmount: number;
+    platformFee: number;
+    gstOnFee: number;
+    totalAmount: number;
+  }): Promise<{ success: boolean; newBalance: number; receiptNumber: number }> => {
+    try {
+      return await invokeFunction("verify-brand-wallet-topup-payment", params);
+    } catch (error) {
+      throw new Error((error as Error)?.message || "Top-up verification failed");
+    }
+  },
+
+  /** Pays the 50% advance out of the wallet and flips a draft campaign to
+   * published. Fails with an "insufficient_balance" message if the wallet
+   * doesn't have enough — the caller should prompt a top-up. */
+  launchCampaign: async ({
+    campaignId,
+    brandId,
+  }: {
+    campaignId: string;
+    brandId: string;
+  }): Promise<{ success: boolean; advanceAmount: number; newBalance: number }> => {
+    try {
+      return await invokeFunction("launch-campaign", { campaignId, brandId });
+    } catch (error) {
+      throw new Error((error as Error)?.message || "Could not launch campaign");
+    }
+  },
+
+  /** Pays the remaining 50% for one winning creator's unlock out of the
+   * wallet, replacing the old per-unlock Razorpay checkout. */
+  payCampaignFinalFromWallet: async ({
+    applicationId,
+    brandId,
+  }: {
+    applicationId: string;
+    brandId: string;
+  }): Promise<{ success: boolean; finalAmount: number; newBalance: number }> => {
+    try {
+      return await invokeFunction("pay-campaign-final-from-wallet", { applicationId, brandId });
+    } catch (error) {
+      throw new Error((error as Error)?.message || "Could not complete the payment");
     }
   },
 };

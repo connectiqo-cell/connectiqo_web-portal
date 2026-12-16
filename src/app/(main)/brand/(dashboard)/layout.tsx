@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, Plus } from "lucide-react";
+import { ArrowRight, Plus, Wallet } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -43,22 +43,27 @@ export default function BrandDashboardLayout({ children }: { children: React.Rea
   if (!user || !onboardingChecked) return null;
 
   const isEdit = pathname.endsWith("/edit");
+  const isWallet = pathname === ROUTES.brandWallet;
   const title =
     pathname === ROUTES.brandCampaignNew
       ? "New Campaign"
       : pathname === ROUTES.brandCampaigns
         ? "Campaigns"
-        : isEdit
-          ? "Edit Campaign"
-          : "Campaign";
+        : isWallet
+          ? "Wallet"
+          : isEdit
+            ? "Edit Campaign"
+            : "Campaign";
   const subtitle =
     pathname === ROUTES.brandCampaignNew
-      ? "Describe what you need — publishing is free"
+      ? "Describe what you need — launching costs a 50% advance"
       : pathname === ROUTES.brandCampaigns
         ? "Manage your CollabHub campaigns"
-        : isEdit
-          ? "Update your campaign details"
-          : "Review applicants and submissions";
+        : isWallet
+          ? "Add funds, launch campaigns, and pay for approved videos"
+          : isEdit
+            ? "Update your campaign details"
+            : "Review applicants and submissions";
 
   return (
     <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6 px-4 py-8 sm:px-6 sm:py-10">
@@ -68,14 +73,23 @@ export default function BrandDashboardLayout({ children }: { children: React.Rea
           <p className="mt-1 text-sm text-text-secondary">{subtitle}</p>
         </div>
         {pathname === ROUTES.brandCampaigns ? (
-          <Link
-            href={ROUTES.brandCampaignNew}
-            className="flex h-11 shrink-0 items-center justify-center gap-2 rounded-full px-6 text-sm font-semibold text-text-on-accent shadow-sm transition-transform hover:scale-[1.02]"
-            style={{ backgroundImage: "var(--gradient-button-primary)" }}
-          >
-            <Plus size={16} />
-            New Campaign
-          </Link>
+          <div className="flex shrink-0 items-center gap-2">
+            <Link
+              href={ROUTES.brandWallet}
+              className="flex h-11 items-center justify-center gap-2 rounded-full border border-border-light px-5 text-sm font-semibold text-text-primary transition-colors hover:bg-surface-chip"
+            >
+              <Wallet size={16} />
+              Wallet
+            </Link>
+            <Link
+              href={ROUTES.brandCampaignNew}
+              className="flex h-11 items-center justify-center gap-2 rounded-full px-6 text-sm font-semibold text-text-on-accent shadow-sm transition-transform hover:scale-[1.02]"
+              style={{ backgroundImage: "var(--gradient-button-primary)" }}
+            >
+              <Plus size={16} />
+              New Campaign
+            </Link>
+          </div>
         ) : null}
       </div>
       {(pathname === ROUTES.brandCampaignNew || isEdit) && !profile?.avatar_url ? (

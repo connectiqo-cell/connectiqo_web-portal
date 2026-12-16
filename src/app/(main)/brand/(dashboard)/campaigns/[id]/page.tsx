@@ -40,7 +40,6 @@ import {
 } from "@/lib/api/collabHubApi";
 import { ROUTES } from "@/lib/routes";
 import { createClient } from "@/lib/supabase/client";
-import { openRazorpayCheckout } from "@/lib/utils/razorpayCheckout";
 
 function formatFollowerCount(count: number): string {
   if (count >= 1_000_000) return `${(count / 1_000_000).toFixed(1)}M`;
@@ -485,7 +484,7 @@ export default function BrandCampaignDetailPage() {
   const params = useParams<{ id: string }>();
   const campaignId = params.id;
   const router = useRouter();
-  const { user, profile } = useAuth();
+  const { user } = useAuth();
   const [deleting, setDeleting] = useState(false);
 
   const [campaign, setCampaign] = useState<Campaign | null>(null);
@@ -502,21 +501,25 @@ export default function BrandCampaignDetailPage() {
   const [detailsExpanded, setDetailsExpanded] = useState(false);
   const [activeTab, setActiveTab] = useState<TabKey>("new");
   const [visibleCount, setVisibleCount] = useState(APPLICANTS_PAGE_SIZE);
+  const [walletBalance, setWalletBalance] = useState(0);
+  const [launching, setLaunching] = useState(false);
 
   const load = async () => {
     try {
-      const [c, apps, subs, unlockRows, rule] = await Promise.all([
+      const [c, apps, subs, unlockRows, rule, wallet] = await Promise.all([
         collabHubApi.getCampaign(campaignId),
         collabHubApi.getApplicationsForCampaign(campaignId),
         collabHubApi.getSubmissionsForCampaign(campaignId),
         collabHubApi.getUnlocksForCampaign(campaignId),
         collabHubApi.getActiveFeeRule().catch(() => null),
+        user ? collabHubApi.getBrandWallet(user.id).catch(() => null) : Promise.resolve(null),
       ]);
       setCampaign(c);
       setApplications(apps);
       setSubmissions(subs);
       setUnlocks(unlockRows);
       setFeeRule(rule);
+      setWalletBalance(wallet?.balance || 0);
       const creatorIds = [...new Set(apps.map((a) => a.creator_id))];
       setCreatorProfiles(await collabHubApi.getCreatorProfiles(creatorIds));
     } catch (err) {
@@ -628,36 +631,25 @@ export default function BrandCampaignDetailPage() {
     }
   };
 
-  // CollabHub Phase 3: pay to unlock the clean (non-watermarked) video —
-  // only reachable once the submission is 'approved' (server re-verifies
-  // this too), mirroring MentorVideoLibrary's handleUnlock exactly.
+  // Pays the remaining 50% for this winner out of the wallet — only
+  // reachable once the submission is 'approved' (server re-verifies this
+  // too). The other 50% was already paid collectively as the campaign's
+  // launch advance, so this is a plain wallet deduction, not a fresh
+  // Razorpay charge.
   const handleUnlockPayment = async (applicationId: string) => {
     if (!user) return;
     setBusyId(applicationId);
     setError("");
     try {
-      const order = await collabHubApi.createCampaignOrder({ applicationId, brandId: user.id });
-      const result = await openRazorpayCheckout({
-        keyId: order.keyId,
-        amount: order.amount,
-        orderId: order.orderId,
-        name: "Connectiqo",
-        description: `Unlock video — ${order.campaignTitle}`,
-        prefill: { name: profile?.name || undefined, email: profile?.email || user.email || undefined },
-      });
-      await collabHubApi.verifyCampaignPayment({
-        razorpayOrderId: result.razorpay_order_id,
-        razorpayPaymentId: result.razorpay_payment_id,
-        razorpaySignature: result.razorpay_signature,
-        applicationId,
-        brandId: user.id,
-      });
+      await collabHubApi.payCampaignFinalFromWallet({ applicationId, brandId: user.id });
       await load();
     } catch (err) {
-      const code = (err as { code?: string })?.code;
-      if (code !== "PAYMENT_CANCELLED") {
-        setError((err as Error)?.message || "Could not unlock the video");
-      }
+      const msg = (err as Error)?.message || "";
+      setError(
+        msg.includes("insufficient_balance")
+          ? "Your wallet balance is too low to unlock this video — top up your wallet first."
+          : msg || "Could not unlock the video",
+      );
     } finally {
       setBusyId(null);
     }
@@ -683,6 +675,29 @@ export default function BrandCampaignDetailPage() {
       void load();
     } catch (err) {
       setError((err as Error)?.message || "Could not publish campaign");
+    }
+  };
+
+  // A fresh draft campaign needs its 50% advance paid out of the wallet
+  // before it can go live — a previously-paid campaign being reopened after
+  // being closed (handlePublish, "Relaunch Campaign") already paid this once
+  // and doesn't need to pay it again.
+  const handleLaunch = async () => {
+    if (!campaign || !user) return;
+    setLaunching(true);
+    setError("");
+    try {
+      await collabHubApi.launchCampaign({ campaignId: campaign.id, brandId: user.id });
+      void load();
+    } catch (err) {
+      const msg = (err as Error)?.message || "";
+      setError(
+        msg.includes("insufficient_balance")
+          ? "Your wallet balance is too low to launch this campaign — top up your wallet first."
+          : msg || "Could not launch campaign",
+      );
+    } finally {
+      setLaunching(false);
     }
   };
 
@@ -793,11 +808,12 @@ export default function BrandCampaignDetailPage() {
             {campaign.status === "draft" ? (
               <button
                 type="button"
-                onClick={handlePublish}
-                className="h-9 rounded-full px-4 text-xs font-semibold text-text-on-accent"
+                onClick={handleLaunch}
+                disabled={launching}
+                className="h-9 rounded-full px-4 text-xs font-semibold text-text-on-accent disabled:opacity-60"
                 style={{ backgroundImage: "var(--gradient-button-primary)" }}
               >
-                Publish
+                {launching ? "Launching…" : "Launch Campaign"}
               </button>
             ) : campaign.status === "published" ? (
               <>
@@ -833,6 +849,23 @@ export default function BrandCampaignDetailPage() {
             )}
           </div>
         </div>
+        {campaign.status === "draft" ? (
+          <div className="flex flex-col gap-1 rounded-xl border border-border-light bg-surface-sheet p-3 text-xs">
+            <p className="text-text-secondary">
+              Launching requires a 50% advance of{" "}
+              <span className="font-semibold text-text-primary">
+                ₹{Math.round((campaign.budget_per_winner || 0) * (campaign.winner_count || 1) * 0.5)}
+              </span>{" "}
+              from your wallet (balance: ₹{walletBalance.toLocaleString("en-IN")}). The remaining 50% per winner is
+              paid from your wallet when you approve their video.
+            </p>
+            {walletBalance < (campaign.budget_per_winner || 0) * (campaign.winner_count || 1) * 0.5 ? (
+              <Link href={ROUTES.brandWallet} className="font-semibold text-accent-link">
+                Top up your wallet →
+              </Link>
+            ) : null}
+          </div>
+        ) : null}
         <p className="text-sm text-text-secondary">{campaign.description}</p>
 
         <div className="grid grid-cols-4 gap-2.5">

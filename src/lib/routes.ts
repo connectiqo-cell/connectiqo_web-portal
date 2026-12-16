@@ -43,6 +43,7 @@ export const ROUTES = {
   brandCampaignNew: "/brand/campaigns/new",
   brandCampaign: (campaignId: string) => `/brand/campaigns/${campaignId}`,
   brandCampaignEdit: (campaignId: string) => `/brand/campaigns/${campaignId}/edit`,
+  brandWallet: "/brand/wallet",
 
   // CollabHub — creator-facing campaign discovery/applications
   collabHub: "/collabhub",
