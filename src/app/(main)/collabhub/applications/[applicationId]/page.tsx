@@ -273,7 +273,15 @@ export default function ApplicationSubmissionPage() {
     setError("");
     try {
       const url = await collabHubApi.getCleanVideoUrl(applicationId);
-      window.open(url, "_blank", "noopener,noreferrer");
+      // The signed URL already carries a Content-Disposition: attachment
+      // header, so a plain anchor click downloads the file directly — no
+      // new tab, no navigating away from the page.
+      const link = document.createElement("a");
+      link.href = url;
+      link.rel = "noopener noreferrer";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
     } catch (err) {
       setError((err as Error)?.message || "Could not get the download link");
     } finally {

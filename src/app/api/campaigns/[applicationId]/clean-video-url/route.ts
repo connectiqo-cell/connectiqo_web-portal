@@ -56,9 +56,12 @@ export async function GET(req: NextRequest, { params }: RouteParams) {
       return NextResponse.json({ error: "Original video not found" }, { status: 404 });
     }
 
+    const extMatch = /\.[a-zA-Z0-9]+$/.exec(submission.original_storage_path);
+    const fileName = `connectiqo-video-${applicationId}${extMatch?.[0] || ".mp4"}`;
+
     const { data: signed, error: signError } = await admin.storage
       .from("campaign-submissions")
-      .createSignedUrl(submission.original_storage_path, SIGNED_URL_TTL_SECONDS);
+      .createSignedUrl(submission.original_storage_path, SIGNED_URL_TTL_SECONDS, { download: fileName });
     if (signError || !signed) {
       throw new Error(signError?.message || "Could not create a download link");
     }

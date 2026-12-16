@@ -220,10 +220,17 @@ function ApplicantCard({
 </body>
 </html>`;
 
-    const win = window.open("", "_blank");
-    if (!win) return;
-    win.document.write(html);
-    win.document.close();
+    // A blob: URL is a direct file download, not a popup — avoids the
+    // browser blocking window.open("", "_blank") as an unexpected popup.
+    const blob = new Blob([html], { type: "text/html" });
+    const blobUrl = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = blobUrl;
+    link.download = `connectiqo-receipt-${receiptNo}.html`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(blobUrl);
   };
 
   return (
@@ -692,7 +699,16 @@ function BrandCampaignDetailPageInner() {
     setError("");
     try {
       const url = await collabHubApi.getCleanVideoUrl(applicationId);
-      window.open(url, "_blank", "noopener,noreferrer");
+      // The signed URL already carries a Content-Disposition: attachment
+      // header (see clean-video-url/route.ts's `download` option), so a
+      // plain anchor click downloads the file directly — no new tab, no
+      // navigating away from the page.
+      const link = document.createElement("a");
+      link.href = url;
+      link.rel = "noopener noreferrer";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
     } catch (err) {
       setError((err as Error)?.message || "Could not get the download link");
     } finally {
