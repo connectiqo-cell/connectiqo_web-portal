@@ -230,7 +230,9 @@ function ApplicantCard({
     document.body.appendChild(link);
     link.click();
     link.remove();
-    URL.revokeObjectURL(blobUrl);
+    // Revoking immediately can race ahead of the download actually starting
+    // in some browsers (notably Safari) — give it a moment first.
+    setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
   };
 
   return (
