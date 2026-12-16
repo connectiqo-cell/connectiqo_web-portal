@@ -900,16 +900,18 @@ export const collabHubApi = {
     }
   },
 
-  /** Pays the 50% advance out of the wallet and flips a draft campaign to
-   * published. Fails with an "insufficient_balance" message if the wallet
-   * doesn't have enough — the caller should prompt a top-up. */
+  /** Launches a draft campaign — free and instant, but only allowed once the
+   * brand's wallet balance covers every winner in full (budget_per_winner *
+   * winner_count). Nothing is deducted; fails with an "insufficient_balance"
+   * message if the wallet doesn't have enough — the caller should prompt a
+   * top-up. */
   launchCampaign: async ({
     campaignId,
     brandId,
   }: {
     campaignId: string;
     brandId: string;
-  }): Promise<{ success: boolean; advanceAmount: number; newBalance: number }> => {
+  }): Promise<{ success: boolean }> => {
     try {
       return await invokeFunction("launch-campaign", { campaignId, brandId });
     } catch (error) {

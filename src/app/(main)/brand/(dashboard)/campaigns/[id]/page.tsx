@@ -683,10 +683,10 @@ export default function BrandCampaignDetailPage() {
     }
   };
 
-  // A fresh draft campaign needs its 50% advance paid out of the wallet
-  // before it can go live — a previously-paid campaign being reopened after
-  // being closed (handlePublish, "Relaunch Campaign") already paid this once
-  // and doesn't need to pay it again.
+  // Launching is free — no wallet deduction — but is gated on the wallet
+  // having enough balance to cover every winner in full, checked
+  // server-side by launch_campaign_free. Each winner's full payout is
+  // still charged individually out of the wallet at their own unlock.
   const handleLaunch = async () => {
     if (!campaign || !user) return;
     setLaunching(true);
@@ -857,14 +857,14 @@ export default function BrandCampaignDetailPage() {
         {campaign.status === "draft" ? (
           <div className="flex flex-col gap-1 rounded-xl border border-border-light bg-surface-sheet p-3 text-xs">
             <p className="text-text-secondary">
-              Launching requires a 50% advance of{" "}
+              Launching is free — nothing is charged now. But your wallet needs at least{" "}
               <span className="font-semibold text-text-primary">
-                ₹{Math.round((campaign.budget_per_winner || 0) * (campaign.winner_count || 1) * 0.5)}
+                ₹{Math.round((campaign.budget_per_winner || 0) * (campaign.winner_count || 1))}
               </span>{" "}
-              from your wallet (balance: ₹{walletBalance.toLocaleString("en-IN")}). The remaining 50% per winner is
-              paid from your wallet when you approve their video.
+              (balance: ₹{walletBalance.toLocaleString("en-IN")}) to cover every winner before you can launch.
+              You&apos;re charged per winner, from your wallet, only once you approve their video.
             </p>
-            {walletBalance < (campaign.budget_per_winner || 0) * (campaign.winner_count || 1) * 0.5 ? (
+            {walletBalance < (campaign.budget_per_winner || 0) * (campaign.winner_count || 1) ? (
               <Link href={ROUTES.brandWallet} className="font-semibold text-accent-link">
                 Top up your wallet →
               </Link>

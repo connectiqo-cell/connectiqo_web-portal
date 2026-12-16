@@ -56,7 +56,7 @@ export default function BrandDashboardLayout({ children }: { children: React.Rea
             : "Campaign";
   const subtitle =
     pathname === ROUTES.brandCampaignNew
-      ? "Describe what you need — launching costs a 50% advance"
+      ? "Describe what you need — launching is free, you pay per winner"
       : pathname === ROUTES.brandCampaigns
         ? "Manage your CollabHub campaigns"
         : isWallet
