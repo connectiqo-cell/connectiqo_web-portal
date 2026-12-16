@@ -337,6 +337,16 @@ function ApplicantCard({
                   <StatusIcon size={12} className={submission.status === "processing" ? "animate-spin" : ""} />
                   {meta.label}
                 </span>
+                {/* Video fixed-width on the left, status/agreement/payment
+                  * content filling the rest on the right — stacked on
+                  * narrow screens, side by side from sm up. */}
+                <div className="flex flex-col gap-3 sm:flex-row">
+                {submission.watermarked_video_url && submission.status !== "processing" ? (
+                  <div className="sm:w-64 sm:shrink-0">
+                    <SubmissionVideoPlayer src={submission.watermarked_video_url} />
+                  </div>
+                ) : null}
+                <div className="flex min-w-0 flex-1 flex-col gap-2.5">
                 {submission.agreement_accepted_at ? (
                   <div className="flex flex-col gap-2 rounded-xl border border-accent-success/20 bg-accent-success/5 p-3">
                     <div className="flex items-center gap-3">
@@ -375,9 +385,6 @@ function ApplicantCard({
                       </ul>
                     ) : null}
                   </div>
-                ) : null}
-                {submission.watermarked_video_url && submission.status !== "processing" ? (
-                  <SubmissionVideoPlayer src={submission.watermarked_video_url} />
                 ) : null}
                 {submission.status === "submitted" ? (
                   <div className="flex flex-col gap-2">
@@ -480,6 +487,8 @@ function ApplicantCard({
                 ) : submission.feedback ? (
                   <p className="text-xs text-text-muted">Your feedback: &ldquo;{submission.feedback}&rdquo;</p>
                 ) : null}
+                </div>
+                </div>
               </div>
             );
           })()
