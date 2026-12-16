@@ -153,8 +153,13 @@ function ApplicantCard({
     const unlockDate = fmtDate(unlock.unlocked_at);
     const agreementDate = submission?.agreement_accepted_at ? fmtDate(submission.agreement_accepted_at) : "an unknown date";
     const submissionUrl = `${window.location.origin}${ROUTES.brandCampaign(app.campaign_id)}#app-${app.id}`;
-    const esc = (s: string) =>
-      s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    // Wallet-paid unlocks (pay_campaign_final) have no razorpay_payment_id —
+    // only unlocks paid through the old per-unlock Razorpay checkout do.
+    const esc = (s: string | null | undefined) =>
+      (s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    const paymentRow = unlock.razorpay_payment_id
+      ? `<tr><td>Transaction ID (Razorpay)</td><td>${esc(unlock.razorpay_payment_id)}</td></tr>`
+      : `<tr><td>Payment method</td><td>Wallet balance</td></tr>`;
 
     const html = `<!doctype html>
 <html>
@@ -204,7 +209,7 @@ function ApplicantCard({
     <tr><td>Amount to creator</td><td>₹${budgetPerWinner}</td></tr>
     <tr><td>Platform fee (incl. GST)</td><td>₹${unlock.amount_paid - budgetPerWinner}</td></tr>
     <tr class="total"><td>Total paid</td><td>₹${unlock.amount_paid}</td></tr>
-    <tr><td>Transaction ID (Razorpay)</td><td>${esc(unlock.razorpay_payment_id)}</td></tr>
+    ${paymentRow}
     <tr><td>Submission reference</td><td>${esc(app.id)}</td></tr>
     <tr><td>Creator agreed to usage terms</td><td>${agreementDate}</td></tr>
     <tr><td>Ownership transferred</td><td>${unlockDate}</td></tr>
