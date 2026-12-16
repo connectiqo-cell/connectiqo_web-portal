@@ -137,16 +137,20 @@ export function CampaignForm({
     try {
       if (mode === "create") {
         const campaign = await collabHubApi.createCampaign({ brandId, fields: buildFields() });
-        if (publish) {
-          try {
-            await collabHubApi.launchCampaign({ campaignId: campaign.id, brandId });
-          } catch {
-            // Campaign exists as a draft either way — let the campaign page
-            // (which shows the wallet balance + top-up prompt) handle a
-            // failed launch instead of losing the error on navigation here.
-          }
+        if (!publish) {
+          router.push(ROUTES.brandCampaign(campaign.id));
+          return;
         }
-        router.push(ROUTES.brandCampaign(campaign.id));
+        try {
+          await collabHubApi.launchCampaign({ campaignId: campaign.id, brandId });
+          router.push(ROUTES.brandCampaign(campaign.id));
+        } catch {
+          // Campaign exists as a draft either way — re-attempt the launch on
+          // the campaign page itself so the real reason (e.g. insufficient
+          // balance) shows there as a toast, instead of failing silently here
+          // right before navigating away.
+          router.push(`${ROUTES.brandCampaign(campaign.id)}?autoLaunch=1`);
+        }
       } else if (campaignId) {
         await collabHubApi.updateCampaign({ campaignId, fields: buildFields() });
         router.push(ROUTES.brandCampaign(campaignId));

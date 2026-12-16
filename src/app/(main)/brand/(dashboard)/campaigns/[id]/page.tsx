@@ -23,8 +23,8 @@ import {
   XCircle,
 } from "lucide-react";
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
-import { useEffect, useId, useRef, useState } from "react";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useId, useRef, useState } from "react";
 
 import { fillAgreementPlaceholders, usageAgreementPoints } from "@/components/collabhub/campaignDisplay";
 import { SubmissionVideoPlayer } from "@/components/collabhub/SubmissionVideoPlayer";
@@ -486,10 +486,11 @@ function ApplicantCard({
   );
 }
 
-export default function BrandCampaignDetailPage() {
+function BrandCampaignDetailPageInner() {
   const params = useParams<{ id: string }>();
   const campaignId = params.id;
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { user } = useAuth();
   const [deleting, setDeleting] = useState(false);
 
@@ -706,6 +707,20 @@ export default function BrandCampaignDetailPage() {
       setLaunching(false);
     }
   };
+
+  // The New Campaign form tries to launch immediately after creating a
+  // draft, but if that launch fails (e.g. insufficient balance) it can't
+  // show why — it's already navigating away. Retrying it here, once, the
+  // moment this page loads surfaces that same error as a toast instead of
+  // silently leaving the brand on a draft with no explanation.
+  useEffect(() => {
+    if (!campaign || campaign.status !== "draft") return;
+    if (searchParams.get("autoLaunch") !== "1") return;
+    router.replace(ROUTES.brandCampaign(campaign.id));
+    const timer = setTimeout(() => void handleLaunch(), 0);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [campaign, searchParams]);
 
   const handleClose = async () => {
     if (!campaign) return;
@@ -986,5 +1001,13 @@ export default function BrandCampaignDetailPage() {
         </div>
       ) : null}
     </div>
+  );
+}
+
+export default function BrandCampaignDetailPage() {
+  return (
+    <Suspense fallback={<p className="text-sm text-text-muted">Loading…</p>}>
+      <BrandCampaignDetailPageInner />
+    </Suspense>
   );
 }
