@@ -338,23 +338,32 @@ function ApplicantCard({
                   {meta.label}
                 </span>
                 {submission.agreement_accepted_at ? (
-                  <div className="flex flex-col gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => setShowAgreement((v) => !v)}
-                      className="flex w-fit items-center gap-1 text-[11px] text-text-muted hover:text-text-secondary"
-                    >
-                      <CheckCircle2 size={11} className="text-accent-success" />
-                      Usage agreement accepted{" "}
-                      {new Date(submission.agreement_accepted_at).toLocaleDateString("en-IN", {
-                        day: "numeric",
-                        month: "short",
-                        year: "numeric",
-                      })}
-                      <span className="font-semibold text-accent-link">
-                        {showAgreement ? "· hide" : "· view"}
+                  <div className="flex flex-col gap-2 rounded-xl border border-accent-success/20 bg-accent-success/5 p-3">
+                    <div className="flex items-center gap-3">
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-accent-success/15 text-accent-success">
+                        <CheckCircle2 size={16} />
                       </span>
-                    </button>
+                      <p className="min-w-0 flex-1 text-sm text-text-primary">
+                        <span className="font-bold text-accent-success">Approved</span>
+                        <span className="text-text-secondary">
+                          {" "}
+                          Usage agreement accepted{" "}
+                          {new Date(submission.agreement_accepted_at).toLocaleDateString("en-IN", {
+                            day: "numeric",
+                            month: "short",
+                            year: "numeric",
+                          })}
+                          .
+                        </span>
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => setShowAgreement((v) => !v)}
+                        className="shrink-0 text-sm font-semibold text-accent-link hover:underline"
+                      >
+                        {showAgreement ? "Hide" : "View"}
+                      </button>
+                    </div>
                     {showAgreement ? (
                       <ul className="flex max-h-56 flex-col gap-2 overflow-y-auto rounded-lg border border-border-light bg-surface-panel p-2.5 text-[11px] leading-relaxed text-text-secondary">
                         {agreementPoints.map((point, i) => (
@@ -408,33 +417,38 @@ function ApplicantCard({
                   </div>
                 ) : submission.status === "approved" ? (
                   unlock ? (
-                    <div className="flex items-center gap-3 rounded-xl border border-accent-success/25 bg-accent-success/5 p-3">
-                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent-success/15 text-accent-success">
-                        <CheckCircle2 size={16} />
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <p className="text-sm font-semibold text-accent-success">You own this video</p>
-                        <p className="text-xs text-text-muted">
-                          ₹{unlock.amount_paid} paid — ₹{budgetPerWinner} credited to the creator&apos;s wallet
-                        </p>
+                    <div className="flex flex-col gap-4 rounded-2xl border border-border-light bg-surface-panel p-4">
+                      <div className="flex items-center gap-3">
+                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-accent-success/15 text-accent-success">
+                          <CheckCircle2 size={20} />
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <p className="text-base font-bold text-accent-success">You own this video</p>
+                          <p className="text-sm text-text-secondary">
+                            ₹{unlock.amount_paid} paid — ₹{budgetPerWinner} credited to the creator&apos;s wallet.
+                          </p>
+                        </div>
                       </div>
-                      <button
-                        type="button"
-                        onClick={handleDownloadReceipt}
-                        className="flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-border-light bg-surface-panel px-4 text-xs font-semibold text-text-primary hover:bg-surface-chip"
-                      >
-                        <FileText size={13} />
-                        Receipt
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleDownloadClean(app.id)}
-                        disabled={busyId === app.id}
-                        className="flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-border-light bg-surface-panel px-4 text-xs font-semibold text-text-primary hover:bg-surface-chip disabled:opacity-60"
-                      >
-                        <Download size={13} />
-                        {busyId === app.id ? "Loading…" : "Download"}
-                      </button>
+                      <div className="flex flex-wrap gap-2.5">
+                        <button
+                          type="button"
+                          onClick={handleDownloadReceipt}
+                          className="flex h-11 flex-1 items-center justify-center gap-1.5 rounded-full border border-border-light px-5 text-sm font-semibold text-text-primary hover:bg-surface-chip"
+                        >
+                          <FileText size={15} />
+                          Receipt
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDownloadClean(app.id)}
+                          disabled={busyId === app.id}
+                          className="flex h-11 flex-1 items-center justify-center gap-1.5 rounded-full px-5 text-sm font-semibold text-text-on-accent disabled:opacity-60"
+                          style={{ backgroundImage: "var(--gradient-button-primary)" }}
+                        >
+                          <Download size={15} />
+                          {busyId === app.id ? "Loading…" : "Download"}
+                        </button>
+                      </div>
                     </div>
                   ) : (() => {
                       const payNow = Math.round(hasAdvancePaid ? budgetPerWinner * 0.5 : budgetPerWinner);
