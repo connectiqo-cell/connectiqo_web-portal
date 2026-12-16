@@ -26,7 +26,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 
-import { calcUnlockTotal, fillAgreementPlaceholders, usageAgreementPoints } from "@/components/collabhub/campaignDisplay";
+import { fillAgreementPlaceholders, usageAgreementPoints } from "@/components/collabhub/campaignDisplay";
 import { SubmissionVideoPlayer } from "@/components/collabhub/SubmissionVideoPlayer";
 import OptimizedImage from "@/components/OptimizedImage";
 import { useAuth } from "@/contexts/AuthContext";
@@ -104,7 +104,7 @@ function ApplicantCard({
   submission,
   unlock,
   budgetPerWinner,
-  feeRule,
+  hasAdvancePaid,
   brandName,
   campaignTitle,
   agreementTemplate,
@@ -121,7 +121,10 @@ function ApplicantCard({
   submission?: CampaignSubmission;
   unlock?: CampaignUnlock;
   budgetPerWinner: number;
-  feeRule: { platform_fee_percent: number; gst_percent: number } | null;
+  /** Whether this campaign's 50% launch advance was ever paid — campaigns
+   * from before the wallet system existed never paid one, so they owe the
+   * full amount at unlock instead of just the remaining half. */
+  hasAdvancePaid: boolean;
   brandName: string;
   campaignTitle: string;
   agreementTemplate: string[] | null;
@@ -423,7 +426,7 @@ function ApplicantCard({
                       </button>
                     </div>
                   ) : (() => {
-                      const { convenienceFee, totalAmount } = calcUnlockTotal(budgetPerWinner, feeRule);
+                      const payNow = Math.round(hasAdvancePaid ? budgetPerWinner * 0.5 : budgetPerWinner);
                       return (
                         <div className="flex items-center gap-3 rounded-xl border border-dashed border-accent-link/30 bg-accent-link/5 p-3">
                           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent-link/10 text-accent-link">
@@ -432,7 +435,9 @@ function ApplicantCard({
                           <div className="min-w-0 flex-1">
                             <p className="text-sm font-semibold text-text-primary">Buy full ownership of this video</p>
                             <p className="text-xs text-text-muted">
-                              ₹{budgetPerWinner} to creator + ₹{convenienceFee} platform fee (incl. GST)
+                              {hasAdvancePaid
+                                ? `₹${payNow} remaining balance, from your wallet (the other 50% was paid as the campaign's launch advance)`
+                                : `₹${payNow} to creator, from your wallet`}
                             </p>
                           </div>
                           <button
@@ -442,7 +447,7 @@ function ApplicantCard({
                             className="flex h-9 shrink-0 items-center justify-center rounded-full px-4 text-xs font-semibold text-text-on-accent disabled:opacity-60"
                             style={{ backgroundImage: "var(--gradient-button-primary)" }}
                           >
-                            {busyId === app.id ? "Processing…" : `Pay ₹${totalAmount}`}
+                            {busyId === app.id ? "Processing…" : `Pay ₹${payNow}`}
                           </button>
                         </div>
                       );
@@ -492,7 +497,6 @@ export default function BrandCampaignDetailPage() {
   const [submissions, setSubmissions] = useState<Record<string, CampaignSubmission>>({});
   const [unlocks, setUnlocks] = useState<Record<string, CampaignUnlock>>({});
   const [creatorProfiles, setCreatorProfiles] = useState<Record<string, CreatorProfile>>({});
-  const [feeRule, setFeeRule] = useState<{ platform_fee_percent: number; gst_percent: number } | null>(null);
   const [agreementTemplate, setAgreementTemplate] = useState<string[] | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -503,23 +507,24 @@ export default function BrandCampaignDetailPage() {
   const [visibleCount, setVisibleCount] = useState(APPLICANTS_PAGE_SIZE);
   const [walletBalance, setWalletBalance] = useState(0);
   const [launching, setLaunching] = useState(false);
+  const [hasAdvancePaid, setHasAdvancePaid] = useState(false);
 
   const load = async () => {
     try {
-      const [c, apps, subs, unlockRows, rule, wallet] = await Promise.all([
+      const [c, apps, subs, unlockRows, wallet, advancePaid] = await Promise.all([
         collabHubApi.getCampaign(campaignId),
         collabHubApi.getApplicationsForCampaign(campaignId),
         collabHubApi.getSubmissionsForCampaign(campaignId),
         collabHubApi.getUnlocksForCampaign(campaignId),
-        collabHubApi.getActiveFeeRule().catch(() => null),
         user ? collabHubApi.getBrandWallet(user.id).catch(() => null) : Promise.resolve(null),
+        collabHubApi.hasCampaignAdvance(campaignId).catch(() => false),
       ]);
       setCampaign(c);
       setApplications(apps);
       setSubmissions(subs);
       setUnlocks(unlockRows);
-      setFeeRule(rule);
       setWalletBalance(wallet?.balance || 0);
+      setHasAdvancePaid(advancePaid);
       const creatorIds = [...new Set(apps.map((a) => a.creator_id))];
       setCreatorProfiles(await collabHubApi.getCreatorProfiles(creatorIds));
     } catch (err) {
@@ -938,7 +943,7 @@ export default function BrandCampaignDetailPage() {
                 submission={submissions[app.id]}
                 unlock={unlocks[app.id]}
                 budgetPerWinner={campaign.budget_per_winner}
-                feeRule={feeRule}
+                hasAdvancePaid={hasAdvancePaid}
                 brandName={campaign.brand?.name || "the brand"}
                 campaignTitle={campaign.title}
                 agreementTemplate={agreementTemplate}

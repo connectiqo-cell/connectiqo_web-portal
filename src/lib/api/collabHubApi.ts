@@ -830,6 +830,24 @@ export const collabHubApi = {
     }
   },
 
+  /** Whether a campaign's 50% launch advance was ever paid — false for any
+   * campaign published before the wallet system existed, in which case the
+   * final unlock payment owes the full amount instead of just the rest. */
+  hasCampaignAdvance: async (campaignId: string): Promise<boolean> => {
+    const supabase = createClient();
+    try {
+      const { count, error } = await supabase
+        .from("brand_wallet_transactions")
+        .select("id", { count: "exact", head: true })
+        .eq("campaign_id", campaignId)
+        .eq("type", "advance");
+      if (error) throw error;
+      return (count || 0) > 0;
+    } catch (error) {
+      throw new Error(getSupabaseErrorMessage(error));
+    }
+  },
+
   getBrandWalletTransactions: async (brandId: string): Promise<BrandWalletTransaction[]> => {
     const supabase = createClient();
     try {
