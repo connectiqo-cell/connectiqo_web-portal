@@ -28,6 +28,7 @@ import { Suspense, useEffect, useId, useRef, useState } from "react";
 
 import { fillAgreementPlaceholders, usageAgreementPoints } from "@/components/collabhub/campaignDisplay";
 import { SubmissionVideoPlayer } from "@/components/collabhub/SubmissionVideoPlayer";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { Toast } from "@/components/Toast";
 import OptimizedImage from "@/components/OptimizedImage";
 import { useAuth } from "@/contexts/AuthContext";
@@ -502,6 +503,12 @@ function BrandCampaignDetailPageInner() {
   const [agreementTemplate, setAgreementTemplate] = useState<string[] | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [confirm, setConfirm] = useState<{
+    message: string;
+    confirmLabel?: string;
+    danger?: boolean;
+    onConfirm: () => void;
+  } | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [feedbackDrafts, setFeedbackDrafts] = useState<Record<string, string>>({});
   const [detailsExpanded, setDetailsExpanded] = useState(false);
@@ -604,38 +611,56 @@ function BrandCampaignDetailPageInner() {
   }, [campaignId, instanceId]);
 
   const handleDecision = async (applicationId: string, status: CampaignApplication["status"]) => {
-    if (status === "rejected" && !window.confirm("Reject this applicant? They'll be notified and won't be able to submit a video.")) {
+    const run = async () => {
+      setBusyId(applicationId);
+      setError("");
+      try {
+        await collabHubApi.setApplicationStatus({ applicationId, status });
+        await load();
+      } catch (err) {
+        setError((err as Error)?.message || "Could not update application");
+      } finally {
+        setBusyId(null);
+      }
+    };
+    if (status === "rejected") {
+      setConfirm({
+        message: "Reject this applicant? They'll be notified and won't be able to submit a video.",
+        confirmLabel: "Reject",
+        danger: true,
+        onConfirm: run,
+      });
       return;
     }
-    setBusyId(applicationId);
-    setError("");
-    try {
-      await collabHubApi.setApplicationStatus({ applicationId, status });
-      await load();
-    } catch (err) {
-      setError((err as Error)?.message || "Could not update application");
-    } finally {
-      setBusyId(null);
-    }
+    await run();
   };
 
   const handleSubmissionDecision = async (
     submissionId: string,
     status: "revision_requested" | "approved" | "rejected",
   ) => {
-    if (status === "rejected" && !window.confirm("Reject this submission? The creator will see this as final — they won't be asked to revise it.")) {
+    const run = async () => {
+      setBusyId(submissionId);
+      setError("");
+      try {
+        await collabHubApi.setSubmissionStatus({ submissionId, status, feedback: feedbackDrafts[submissionId] });
+        await load();
+      } catch (err) {
+        setError((err as Error)?.message || "Could not update submission");
+      } finally {
+        setBusyId(null);
+      }
+    };
+    if (status === "rejected") {
+      setConfirm({
+        message: "Reject this submission? The creator will see this as final — they won't be asked to revise it.",
+        confirmLabel: "Reject",
+        danger: true,
+        onConfirm: run,
+      });
       return;
     }
-    setBusyId(submissionId);
-    setError("");
-    try {
-      await collabHubApi.setSubmissionStatus({ submissionId, status, feedback: feedbackDrafts[submissionId] });
-      await load();
-    } catch (err) {
-      setError((err as Error)?.message || "Could not update submission");
-    } finally {
-      setBusyId(null);
-    }
+    await run();
   };
 
   // Pays the remaining 50% for this winner out of the wallet — only
@@ -724,13 +749,19 @@ function BrandCampaignDetailPageInner() {
 
   const handleClose = async () => {
     if (!campaign) return;
-    if (!window.confirm("Close this campaign? It will stop accepting new applications and disappear from Collab Hub.")) return;
-    try {
-      await collabHubApi.setCampaignStatus({ campaignId: campaign.id, status: "closed" });
-      void load();
-    } catch (err) {
-      setError((err as Error)?.message || "Could not close campaign");
-    }
+    setConfirm({
+      message: "Close this campaign? It will stop accepting new applications and disappear from Collab Hub.",
+      confirmLabel: "Close",
+      danger: true,
+      onConfirm: async () => {
+        try {
+          await collabHubApi.setCampaignStatus({ campaignId: campaign.id, status: "closed" });
+          void load();
+        } catch (err) {
+          setError((err as Error)?.message || "Could not close campaign");
+        }
+      },
+    });
   };
 
   // Only offered for campaigns with zero applications — campaigns cascade-
@@ -739,16 +770,22 @@ function BrandCampaignDetailPageInner() {
   // closed instead (see handleClose).
   const handleDelete = async () => {
     if (!campaign) return;
-    if (!window.confirm(`Permanently delete "${campaign.title}"? This can't be undone.`)) return;
-    setDeleting(true);
-    setError("");
-    try {
-      await collabHubApi.deleteCampaign(campaign.id);
-      router.push(ROUTES.brandCampaigns);
-    } catch (err) {
-      setError((err as Error)?.message || "Could not delete campaign");
-      setDeleting(false);
-    }
+    setConfirm({
+      message: `Permanently delete "${campaign.title}"? This can't be undone.`,
+      confirmLabel: "Delete",
+      danger: true,
+      onConfirm: async () => {
+        setDeleting(true);
+        setError("");
+        try {
+          await collabHubApi.deleteCampaign(campaign.id);
+          router.push(ROUTES.brandCampaigns);
+        } catch (err) {
+          setError((err as Error)?.message || "Could not delete campaign");
+          setDeleting(false);
+        }
+      },
+    });
   };
 
   if (loading) {
@@ -793,6 +830,19 @@ function BrandCampaignDetailPageInner() {
       </Link>
 
       {error ? <Toast message={error} variant="error" onDismiss={() => setError("")} /> : null}
+      {confirm ? (
+        <ConfirmDialog
+          message={confirm.message}
+          confirmLabel={confirm.confirmLabel}
+          danger={confirm.danger}
+          onConfirm={() => {
+            const run = confirm.onConfirm;
+            setConfirm(null);
+            void run();
+          }}
+          onCancel={() => setConfirm(null)}
+        />
+      ) : null}
 
       <div className="flex flex-col gap-4 rounded-2xl border border-border-light bg-surface-panel p-5">
         {campaign.cover_image_url ? (

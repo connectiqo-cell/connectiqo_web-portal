@@ -132,6 +132,10 @@ export function CampaignForm({
       setError("Title, description, and budget per winner are required.");
       return;
     }
+    if (applicationDeadline && submissionDeadline && submissionDeadline < applicationDeadline) {
+      setError("Submission deadline can't be before the application deadline.");
+      return;
+    }
     setSaving(true);
     setError("");
     try {
@@ -269,7 +273,13 @@ export function CampaignForm({
             <input type="date" value={applicationDeadline} onChange={(e) => setApplicationDeadline(e.target.value)} className={inputClass} />
           </Field>
           <Field label="Submission Deadline">
-            <input type="date" value={submissionDeadline} onChange={(e) => setSubmissionDeadline(e.target.value)} className={inputClass} />
+            <input
+              type="date"
+              value={submissionDeadline}
+              min={applicationDeadline || undefined}
+              onChange={(e) => setSubmissionDeadline(e.target.value)}
+              className={inputClass}
+            />
           </Field>
         </div>
       </Section>
