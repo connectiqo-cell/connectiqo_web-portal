@@ -3,6 +3,7 @@
 import { ArrowDownToLine, ArrowUpToLine, Receipt, Wallet as WalletIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 
+import { Toast } from "@/components/Toast";
 import { useAuth } from "@/contexts/AuthContext";
 import { collabHubApi, type BrandWallet, type BrandWalletTransaction } from "@/lib/api/collabHubApi";
 import { openRazorpayCheckout } from "@/lib/utils/razorpayCheckout";
@@ -120,8 +121,8 @@ export default function BrandWalletPage() {
         </div>
       </div>
 
-      {error ? <p className="text-sm text-accent-error">{error}</p> : null}
-      {success ? <p className="text-sm text-accent-success">{success}</p> : null}
+      {error ? <Toast message={error} variant="error" onDismiss={() => setError("")} /> : null}
+      {success ? <Toast message={success} variant="success" onDismiss={() => setSuccess("")} /> : null}
 
       <div className="flex flex-col gap-3 rounded-2xl border border-border-light bg-surface-panel p-4">
         <h2 className="flex items-center gap-1.5 text-sm font-bold text-text-primary">

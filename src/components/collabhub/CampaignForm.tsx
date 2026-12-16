@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 
 import OptimizedImage from "@/components/OptimizedImage";
+import { Toast } from "@/components/Toast";
 import { collabHubApi, type Campaign, type CampaignInput } from "@/lib/api/collabHubApi";
 import { BRAND_CATEGORIES } from "@/lib/constants/brandCategories";
 import { ROUTES } from "@/lib/routes";
@@ -135,7 +136,16 @@ export function CampaignForm({
     setError("");
     try {
       if (mode === "create") {
-        const campaign = await collabHubApi.createCampaign({ brandId, fields: buildFields(), publish: publish ?? false });
+        const campaign = await collabHubApi.createCampaign({ brandId, fields: buildFields() });
+        if (publish) {
+          try {
+            await collabHubApi.launchCampaign({ campaignId: campaign.id, brandId });
+          } catch {
+            // Campaign exists as a draft either way — let the campaign page
+            // (which shows the wallet balance + top-up prompt) handle a
+            // failed launch instead of losing the error on navigation here.
+          }
+        }
         router.push(ROUTES.brandCampaign(campaign.id));
       } else if (campaignId) {
         await collabHubApi.updateCampaign({ campaignId, fields: buildFields() });
@@ -149,7 +159,7 @@ export function CampaignForm({
 
   return (
     <div className="flex flex-col gap-4">
-      {error ? <p className="text-sm text-accent-error">{error}</p> : null}
+      {error ? <Toast message={error} variant="error" onDismiss={() => setError("")} /> : null}
 
       <Section title="Campaign Basics" icon={Sparkles}>
         <Field label="Cover Image">
@@ -278,7 +288,7 @@ export function CampaignForm({
               className="h-11 rounded-full px-6 text-sm font-semibold text-text-on-accent disabled:opacity-60"
               style={{ backgroundImage: "var(--gradient-button-primary)" }}
             >
-              {saving ? "Publishing…" : "Publish Campaign"}
+              {saving ? "Launching…" : "Launch Campaign"}
             </button>
           </>
         ) : (

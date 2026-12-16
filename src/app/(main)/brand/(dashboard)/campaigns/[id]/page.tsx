@@ -1,7 +1,6 @@
 "use client";
 
 import {
-  AlertCircle,
   ArrowLeft,
   CalendarClock,
   CheckCircle2,
@@ -21,7 +20,6 @@ import {
   User,
   Users,
   Video,
-  X,
   XCircle,
 } from "lucide-react";
 import Link from "next/link";
@@ -30,6 +28,7 @@ import { useEffect, useId, useRef, useState } from "react";
 
 import { fillAgreementPlaceholders, usageAgreementPoints } from "@/components/collabhub/campaignDisplay";
 import { SubmissionVideoPlayer } from "@/components/collabhub/SubmissionVideoPlayer";
+import { Toast } from "@/components/Toast";
 import OptimizedImage from "@/components/OptimizedImage";
 import { useAuth } from "@/contexts/AuthContext";
 import {
@@ -502,10 +501,6 @@ export default function BrandCampaignDetailPage() {
   const [agreementTemplate, setAgreementTemplate] = useState<string[] | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  // Starts the toast off-state, then flips it on next frame so the
-  // translate/opacity classes below actually transition in instead of just
-  // appearing, and auto-dismisses it a few seconds later.
-  const [errorToastVisible, setErrorToastVisible] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [feedbackDrafts, setFeedbackDrafts] = useState<Record<string, string>>({});
   const [detailsExpanded, setDetailsExpanded] = useState(false);
@@ -606,23 +601,6 @@ export default function BrandCampaignDetailPage() {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [campaignId, instanceId]);
-
-  useEffect(() => {
-    if (!error) return;
-    let showFrame = 0;
-    const resetFrame = requestAnimationFrame(() => {
-      setErrorToastVisible(false);
-      showFrame = requestAnimationFrame(() => setErrorToastVisible(true));
-    });
-    const dismissTimer = setTimeout(() => setErrorToastVisible(false), 5000);
-    const clearTimer = setTimeout(() => setError(""), 5300);
-    return () => {
-      cancelAnimationFrame(resetFrame);
-      cancelAnimationFrame(showFrame);
-      clearTimeout(dismissTimer);
-      clearTimeout(clearTimer);
-    };
-  }, [error]);
 
   const handleDecision = async (applicationId: string, status: CampaignApplication["status"]) => {
     if (status === "rejected" && !window.confirm("Reject this applicant? They'll be notified and won't be able to submit a video.")) {
@@ -799,25 +777,7 @@ export default function BrandCampaignDetailPage() {
         Back to Campaigns
       </Link>
 
-      {error ? (
-        <div
-          role="alert"
-          className={`fixed top-4 right-4 z-50 flex w-full max-w-sm items-start gap-2.5 rounded-2xl border border-accent-error/20 bg-surface-panel p-4 shadow-xl transition-all duration-300 ease-out ${
-            errorToastVisible ? "translate-y-0 opacity-100" : "-translate-y-2 opacity-0"
-          }`}
-        >
-          <AlertCircle size={18} className="mt-0.5 shrink-0 text-accent-error" />
-          <p className="flex-1 text-sm text-text-primary">{error}</p>
-          <button
-            type="button"
-            onClick={() => setError("")}
-            aria-label="Dismiss"
-            className="shrink-0 text-text-muted hover:text-text-primary"
-          >
-            <X size={16} />
-          </button>
-        </div>
-      ) : null}
+      {error ? <Toast message={error} variant="error" onDismiss={() => setError("")} /> : null}
 
       <div className="flex flex-col gap-4 rounded-2xl border border-border-light bg-surface-panel p-5">
         {campaign.cover_image_url ? (

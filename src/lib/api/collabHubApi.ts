@@ -269,20 +269,21 @@ export const collabHubApi = {
     }
   },
 
+  /** Always creates as a draft — launching (and the wallet-balance check
+   * that gates it) is a separate step via launchCampaign, never something a
+   * client-side insert should be able to skip. */
   createCampaign: async ({
     brandId,
     fields,
-    publish,
   }: {
     brandId: string;
     fields: CampaignInput;
-    publish: boolean;
   }): Promise<Campaign> => {
     const supabase = createClient();
     try {
       const { data, error } = await supabase
         .from("campaigns")
-        .insert({ ...fields, brand_id: brandId, status: publish ? "published" : "draft" })
+        .insert({ ...fields, brand_id: brandId, status: "draft" })
         .select()
         .single();
       if (error) throw error;
