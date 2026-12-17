@@ -6,7 +6,10 @@ export interface EarningRow {
   amount: string | number;
   status: string;
   created_at: string;
-  booking_id: string;
+  booking_id: string | null;
+  /** "booking" for 1:1 sessions, "campaign_win" for a brand's campaign video unlock. */
+  source: string | null;
+  notes: string | null;
   bookings: {
     id: string;
     learner_id: string;

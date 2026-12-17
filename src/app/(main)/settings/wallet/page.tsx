@@ -153,7 +153,10 @@ export default function WalletPage() {
     const earningRows: ActivityRow[] = earnings.map((e) => ({
       id: `e-${e.id}`,
       date: e.created_at,
-      description: `Session with ${e.bookings?.profiles?.name || "Creator"}`,
+      description:
+        e.source === "campaign_win"
+          ? "Campaign video unlock"
+          : `Session with ${e.bookings?.profiles?.name || "Creator"}`,
       type: "Earning",
       amount: parseFloat(String(e.amount)) || 0,
       status: e.status === "completed" ? "Completed" : "Pending",
