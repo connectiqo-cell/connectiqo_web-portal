@@ -118,6 +118,7 @@ function ApplicantCard({
   handleSubmissionDecision,
   handleUnlockPayment,
   handleDownloadClean,
+  onError,
 }: {
   app: CampaignApplication;
   submission?: CampaignSubmission;
@@ -138,6 +139,7 @@ function ApplicantCard({
   handleSubmissionDecision: (submissionId: string, status: "revision_requested" | "approved" | "rejected") => void;
   handleUnlockPayment: (applicationId: string) => void;
   handleDownloadClean: (applicationId: string) => void;
+  onError: (message: string) => void;
 }) {
   const [showAgreement, setShowAgreement] = useState(false);
   const agreementPoints = agreementTemplate
@@ -145,6 +147,15 @@ function ApplicantCard({
     : usageAgreementPoints(brandName);
 
   const handleDownloadReceipt = () => {
+    if (!unlock) return;
+    try {
+      downloadReceipt();
+    } catch (err) {
+      onError((err as Error)?.message || "Could not generate the receipt");
+    }
+  };
+
+  const downloadReceipt = () => {
     if (!unlock) return;
     const creatorName = app.creator?.name || "the creator";
     const receiptNo = `CIQ-OWN-${String(unlock.receipt_number).padStart(6, "0")}`;
@@ -1067,6 +1078,7 @@ function BrandCampaignDetailPageInner() {
                 handleSubmissionDecision={handleSubmissionDecision}
                 handleUnlockPayment={handleUnlockPayment}
                 handleDownloadClean={handleDownloadClean}
+                onError={setError}
               />
             ))}
             {visibleCount < activeList.length ? (

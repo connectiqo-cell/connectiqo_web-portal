@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDownToLine, ArrowUpToLine, Receipt, Wallet as WalletIcon } from "lucide-react";
+import { AlertTriangle, ArrowDownToLine, ArrowUpToLine, Receipt, Wallet as WalletIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { Toast } from "@/components/Toast";
@@ -19,6 +19,23 @@ const TYPE_LABEL: Record<BrandWalletTransaction["type"], string> = {
   refund: "Refund",
 };
 
+/** Everything verifyWalletTopupPayment needs — saved to localStorage the
+ * moment Razorpay confirms payment, before the verify call, so a dropped
+ * network request or closed tab doesn't strand a charge with no way back.
+ * credit_brand_wallet_topup is idempotent on razorpayPaymentId, so retrying
+ * this exact payload is always safe. */
+type PendingTopup = {
+  razorpayOrderId: string;
+  razorpayPaymentId: string;
+  razorpaySignature: string;
+  netAmount: number;
+  platformFee: number;
+  gstOnFee: number;
+  totalAmount: number;
+};
+
+const pendingTopupKey = (userId: string) => `connectiqo_pending_wallet_topup_${userId}`;
+
 export default function BrandWalletPage() {
   const { user, profile } = useAuth();
   const [wallet, setWallet] = useState<BrandWallet | null>(null);
@@ -28,6 +45,22 @@ export default function BrandWalletPage() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  const [pendingTopup, setPendingTopup] = useState<PendingTopup | null>(null);
+  const [retrying, setRetrying] = useState(false);
+
+  useEffect(() => {
+    if (!user) return;
+    const timer = setTimeout(() => {
+      const raw = localStorage.getItem(pendingTopupKey(user.id));
+      if (!raw) return;
+      try {
+        setPendingTopup(JSON.parse(raw) as PendingTopup);
+      } catch {
+        localStorage.removeItem(pendingTopupKey(user.id));
+      }
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [user]);
 
   const load = async (userId: string) => {
     const [w, tx] = await Promise.all([
@@ -75,27 +108,59 @@ export default function BrandWalletPage() {
         description: "Wallet top-up",
         prefill: { name: profile?.name || undefined, email: profile?.email || user.email || undefined },
       });
-      await collabHubApi.verifyWalletTopupPayment({
+      const pending: PendingTopup = {
         razorpayOrderId: result.razorpay_order_id,
         razorpayPaymentId: result.razorpay_payment_id,
         razorpaySignature: result.razorpay_signature,
-        brandId: user.id,
         netAmount: order.netAmount,
         platformFee: order.platformFee,
         gstOnFee: order.gstOnFee,
         totalAmount: order.totalAmount,
-      });
+      };
+      localStorage.setItem(pendingTopupKey(user.id), JSON.stringify(pending));
+      setPendingTopup(pending);
+
+      await collabHubApi.verifyWalletTopupPayment({ ...pending, brandId: user.id });
+
+      localStorage.removeItem(pendingTopupKey(user.id));
+      setPendingTopup(null);
       setSuccess(`${fmt(net)} added to your wallet.`);
       setTopupAmount("");
       await load(user.id);
     } catch (err) {
       const code = (err as { code?: string })?.code;
       if (code !== "PAYMENT_CANCELLED") {
-        setError((err as Error)?.message || "Top-up failed");
+        setError(
+          `${(err as Error)?.message || "Top-up failed"} — your payment may have been charged. Use "Retry verification" below once resolved.`
+        );
       }
     } finally {
       setSubmitting(false);
     }
+  };
+
+  const handleRetryVerification = async () => {
+    if (!user || !pendingTopup) return;
+    setError("");
+    setSuccess("");
+    setRetrying(true);
+    try {
+      await collabHubApi.verifyWalletTopupPayment({ ...pendingTopup, brandId: user.id });
+      localStorage.removeItem(pendingTopupKey(user.id));
+      setPendingTopup(null);
+      setSuccess(`${fmt(pendingTopup.netAmount)} added to your wallet.`);
+      await load(user.id);
+    } catch (err) {
+      setError((err as Error)?.message || "Verification failed — payment is still pending.");
+    } finally {
+      setRetrying(false);
+    }
+  };
+
+  const handleDiscardPendingTopup = () => {
+    if (!user) return;
+    localStorage.removeItem(pendingTopupKey(user.id));
+    setPendingTopup(null);
   };
 
   if (!user) return null;
@@ -120,6 +185,40 @@ export default function BrandWalletPage() {
           </p>
         </div>
       </div>
+
+      {pendingTopup ? (
+        <div className="flex flex-col gap-2 rounded-2xl border border-accent-error/30 bg-accent-error/5 p-4">
+          <div className="flex items-start gap-2.5">
+            <AlertTriangle size={18} className="mt-0.5 shrink-0 text-accent-error" />
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-semibold text-text-primary">Unconfirmed top-up of {fmt(pendingTopup.netAmount)}</p>
+              <p className="mt-0.5 text-xs text-text-muted">
+                Your payment may have been charged by Razorpay but we couldn&apos;t confirm it with our server. Retry
+                verification — this is safe to repeat and won&apos;t double-charge you.
+              </p>
+              <p className="mt-0.5 text-[11px] text-text-muted">Payment ID: {pendingTopup.razorpayPaymentId}</p>
+            </div>
+          </div>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={handleRetryVerification}
+              disabled={retrying}
+              className="rounded-full bg-accent-error px-4 py-1.5 text-xs font-semibold text-text-on-accent disabled:opacity-60"
+            >
+              {retrying ? "Retrying…" : "Retry verification"}
+            </button>
+            <button
+              type="button"
+              onClick={handleDiscardPendingTopup}
+              disabled={retrying}
+              className="rounded-full border border-border-light px-4 py-1.5 text-xs font-semibold text-text-muted disabled:opacity-60"
+            >
+              Dismiss
+            </button>
+          </div>
+        </div>
+      ) : null}
 
       {error ? <Toast message={error} variant="error" onDismiss={() => setError("")} /> : null}
       {success ? <Toast message={success} variant="success" onDismiss={() => setSuccess("")} /> : null}
